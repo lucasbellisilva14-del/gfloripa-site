@@ -23,6 +23,11 @@ export default function Header() {
     { label: 'Guias', href: '/guias' },
     { label: 'Sobre', href: '/sobre' },
   ]
+  // só no menu do celular: no desktop o espaço é curto e estes ficam no rodapé
+  const linksExtrasMobile = [
+    { label: 'Anuncie seu imóvel', href: '/anuncie-seu-imovel' },
+    { label: 'Favoritos', href: '/favoritos' },
+  ]
 
   return (
     <>
@@ -106,7 +111,7 @@ export default function Header() {
             </button>
           </div>
           <div style={{ padding: '8px 22px' }}>
-            {navLinks.map((l) => (
+            {[...navLinks, ...linksExtrasMobile].map((l) => (
               <Link
                 key={l.href}
                 href={l.href}
