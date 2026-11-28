@@ -20,6 +20,7 @@ export default function Header() {
     { label: 'Temporada', href: '/imoveis?contrato=temporada' },
     { label: 'Lançamentos', href: '/empreendimentos' },
     { label: 'Imóveis', href: '/imoveis' },
+    { label: 'Guias', href: '/guias' },
     { label: 'Sobre', href: '/sobre' },
   ]
 
@@ -40,7 +41,7 @@ export default function Header() {
           borderBottom: '1px solid rgba(255,255,255,.08)',
         }}
       >
-        <Link href="/">
+        <Link href="/" style={{ flexShrink: 0 }}>
           <Image src="/assets/logo-white.png" alt="Nagamboa Imóveis" height={36} width={140} style={{ height: 36, width: 'auto', display: 'block' }} priority />
         </Link>
 
