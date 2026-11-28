@@ -74,6 +74,13 @@ button { font-family: inherit; }
 }
 
 .bottomnav { display:none }
+
+/* Menu desktop em telas médias: com sete itens, o logo era espremido até sumir */
+@media (min-width:861px) and (max-width:1120px) {
+  .hdr { padding-left:24px !important;padding-right:24px !important }
+  .d-nav, .d-nav nav { gap:14px !important }
+  .d-nav nav { font-size:11.5px !important;letter-spacing:.06em !important }
+}
 .m-burger { display:none }
 
 

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { getAllProperties, getEmpreendimentos, type Property } from '@/lib/jetimob'
+import { GUIAS } from '@/lib/guias'
 
 const SITE_URL = 'https://www.nagamboaimoveis.com.br'
 
@@ -19,7 +20,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/imoveis`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.9 },
     { url: `${SITE_URL}/sobre`, lastModified: new Date(), changeFrequency: 'monthly', priority: 0.5 },
     { url: `${SITE_URL}/empreendimentos`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${SITE_URL}/guias`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.6 },
   ]
+
+  const guias: MetadataRoute.Sitemap = GUIAS.map((g) => ({
+    url: `${SITE_URL}/guias/${g.slug}`,
+    lastModified: new Date(`${g.atualizadoEm}T12:00:00-03:00`),
+    changeFrequency: 'monthly',
+    priority: 0.6,
+  }))
 
   let properties: Property[] = []
   try {
@@ -47,5 +56,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     empreendimentos = []
   }
 
-  return [...fixas, ...empreendimentos, ...imoveis]
+  return [...fixas, ...guias, ...empreendimentos, ...imoveis]
 }
