@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import PropertyCard from '@/components/PropertyCard'
 import FilterBar from '@/components/FilterBar'
+import AlertaImoveis from '@/components/AlertaImoveis'
 import { type Property } from '@/lib/jetimob'
 
 const PAGE_SIZE = 24
@@ -222,6 +223,7 @@ export default function ImoveisBrowser({ todos, initial }: { todos: Property[]; 
               <button onClick={limpar} style={{ background: '#E8B23A', color: '#0A1430', border: 'none', borderRadius: 40, padding: '13px 26px', fontSize: 13.5, fontWeight: 600, cursor: 'pointer', fontFamily: "'Jost',sans-serif" }}>
                 Limpar filtros
               </button>
+              <AlertaImoveis filtros={filtros} />
             </div>
           ) : (
             <>
@@ -254,6 +256,8 @@ export default function ImoveisBrowser({ todos, initial }: { todos: Property[]; 
                   )}
                 </div>
               )}
+
+              <AlertaImoveis filtros={filtros} />
             </>
           )}
         </div>
