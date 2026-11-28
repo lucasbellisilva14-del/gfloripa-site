@@ -2,12 +2,12 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import ChatWidget from "@/components/ChatWidget";
 import RevealObserver from "@/components/RevealObserver";
-import { ADS_ID } from "@/lib/gtag";
+import { GTM_ID as GTM_ID_BRUTO } from "@/lib/gtag";
 import "./globals.css";
 
-// Google Analytics 4 (opcional): usa o mesmo gtag.js já carregado para o Ads.
-// Só aceita o formato G-XXXXXXX, já que o valor entra num script inline.
-const GA4_ID = /^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA4_ID ?? "") ? process.env.NEXT_PUBLIC_GA4_ID : null;
+// Google Tag Manager: Ads, GA4 e pixels são configurados lá por quem cuida do
+// tráfego. Só aceita o formato GTM-XXXXXXX, já que o valor entra num script inline.
+const GTM_ID = /^GTM-[A-Z0-9]+$/.test(GTM_ID_BRUTO) ? GTM_ID_BRUTO : null;
 
 // Viewport explícita (sem maximum-scale nem user-scalable para não bloquear o zoom manual)
 export const viewport: Viewport = {
@@ -65,14 +65,21 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(realEstateAgentJsonLd) }}
         />
-        <Script src={`https://www.googletagmanager.com/gtag/js?id=${ADS_ID}`} strategy="afterInteractive" />
-        <Script id="gtag-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-            function gtag(){dataLayer.push(arguments);}
-            gtag('js', new Date());
-            gtag('config', '${ADS_ID}');${GA4_ID ? `
-            gtag('config', '${GA4_ID}');` : ""}`}
-        </Script>
+        {GTM_ID && (
+          <>
+            <noscript>
+              <iframe
+                src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+                height="0"
+                width="0"
+                style={{ display: 'none', visibility: 'hidden' }}
+              />
+            </noscript>
+            <Script id="gtm" strategy="afterInteractive">
+              {`(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${GTM_ID}');`}
+            </Script>
+          </>
+        )}
         {children}
         <RevealObserver />
         <ChatWidget />

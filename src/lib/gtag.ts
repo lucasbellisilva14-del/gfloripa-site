@@ -1,31 +1,31 @@
-// Tag do Google (Google Ads). O ID é público por natureza.
-export const ADS_ID = 'AW-18509417111'
+// Rastreamento via Google Tag Manager (contêiner da Nagamboa). As tags do
+// Google Ads, GA4 e pixels ficam configuradas no GTM por quem cuida do
+// tráfego; o site só empurra eventos para o dataLayer.
+export const GTM_ID = process.env.NEXT_PUBLIC_GTM_ID || 'GTM-TFSJCXG'
 
-// Rótulo da ação de conversão "Lead site" (Metas → Conversões no Google Ads).
-// Sem ele, os eventos nomeados ainda são enviados; a conversão oficial só
-// conta quando o rótulo estiver preenchido.
-const CONVERSION_LABEL = process.env.NEXT_PUBLIC_ADS_LEAD_LABEL
+// Nome do evento que dispara a conversão "Formulário enviado" no GTM
+// (acionador "Nagamboa | Formulário enviado com sucesso"). Mudar aqui exige
+// mudar o acionador lá.
+export const EVENTO_LEAD = 'nagamboa_lead_submit_success'
 
 declare global {
   interface Window {
-    gtag?: (...args: unknown[]) => void
+    dataLayer?: Record<string, unknown>[]
   }
 }
 
 export function trackEvent(name: string, params?: Record<string, unknown>) {
   try {
-    window.gtag?.('event', name, params)
+    window.dataLayer = window.dataLayer || []
+    window.dataLayer.push({ event: name, ...params })
   } catch {
     // rastreamento nunca pode quebrar a experiência
   }
 }
 
-// Conversão principal: lead enviado (formulário ou Laís)
+// Conversão principal: lead enviado (formulário do imóvel ou Laís)
 export function trackLead(origem: 'formulario' | 'lia', codigo?: string) {
-  trackEvent('lead_enviado', { origem, codigo })
-  if (CONVERSION_LABEL) {
-    trackEvent('conversion', { send_to: `${ADS_ID}/${CONVERSION_LABEL}` })
-  }
+  trackEvent(EVENTO_LEAD, { lead_origem: origem, imovel_codigo: codigo })
 }
 
 export function trackWhatsapp(origem: string) {

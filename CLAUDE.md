@@ -28,8 +28,16 @@ Objetivo: autoridade da marca e tráfego pago no Google Ads.
   history.replaceState.
 - Assistente "Lia" (src/app/api/chat/route.ts + ChatWidget): Claude Haiku com
   streaming NDJSON, ferramentas de busca e registro de lead no CRM Jetimob
-  (corretor responsável + origem). Eventos de conversão em src/lib/gtag.ts
-  (tag Google Ads AW-18509417111).
+  (corretor responsável + origem).
+- Rastreamento pelo Google Tag Manager, contêiner GTM-TFSJCXG (conta
+  NaGamboa Imóveis), mantido por marfelipeac@gmail.com, que cuida do Google
+  Ads. O site não carrega gtag direto: src/lib/gtag.ts só faz dataLayer.push.
+  Lead (formulário do imóvel e Laís) envia o evento
+  nagamboa_lead_submit_success, que dispara a conversão "Formulário enviado"
+  (Ads 18509417111, rótulo NFcrCJWq6b4dEJeV_flE). Outros eventos:
+  captacao_enviada, alerta_criado, whatsapp_aberto, imovel_compartilhado,
+  favorito_adicionado, simulador_lais. GA4 e pixels se configuram no GTM, não
+  no código; nunca reintroduzir gtag direto (contaria em dobro).
 - Empreendimentos: condomínios da Jetimob; unidades casadas por vínculo do
   painel + heurística por nome/bairro. Carro-chefe fixado: Loteamento Mares de
   Garopaba (id_condominio 386780).
@@ -80,10 +88,7 @@ Objetivo: autoridade da marca e tráfego pago no Google Ads.
   usadas pelo registro de leads)
 - JETIMOB_LEAD_ORIGEM_ID=1597360 (origem oficial do CRM)
 - ANTHROPIC_API_KEY= (console.anthropic.com; alimenta a Lia)
-- NEXT_PUBLIC_ADS_LEAD_LABEL= (rótulo da conversão "Lead site" do Google Ads;
-  pendente de configuração)
-- NEXT_PUBLIC_GA4_ID= (opcional; ID do Google Analytics 4, formato G-XXXXXXX.
-  Com ela, o layout faz gtag('config', ID) no mesmo gtag.js do Ads)
+- NEXT_PUBLIC_GTM_ID= (opcional; padrão GTM-TFSJCXG)
 - NEXT_PUBLIC_GOOGLE_RATING= / NEXT_PUBLIC_GOOGLE_REVIEWS_COUNT= /
   NEXT_PUBLIC_GOOGLE_PROFILE_URL= (opcionais; nota, ex. 4.9, total de
   avaliações e link https do Perfil da Empresa no Google. Copiar do perfil
@@ -106,8 +111,8 @@ variável nova lá exige Redeploy.
 
 ## Pendências conhecidas (2026-10-28)
 
-- Rótulo de conversão do Google Ads (NEXT_PUBLIC_ADS_LEAD_LABEL) para a
-  conversão oficial contar; a tag base já está instalada.
+- Publicar o contêiner GTM-TFSJCXG (alterações pendentes) e criar o GA4 da
+  Nagamboa dentro do GTM.
 - Política de privacidade LGPD (falta CNPJ/razão social do dono).
 - Landing pages por região para campanhas.
 - CRECI da corretora Marcia está vazio no painel Jetimob (o site oculta o
