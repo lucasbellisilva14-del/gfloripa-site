@@ -24,6 +24,13 @@ button { font-family: inherit; }
 .pcard:hover .pimg { transform:scale(1.09) }
 .parrow { display:inline-block;transition:transform .4s ease,color .4s ease }
 .pcard:hover .parrow { transform:translateX(6px);color:#E8B23A }
+/* card de imóvel com coração: o botão fica fora do link, então o hover vale
+   para o conjunto e o coração acompanha o card ao subir */
+.pcard-wrap:hover > .pcard { transform:translateY(-8px);box-shadow:0 30px 64px rgba(0,0,0,.5);border-color:rgba(232,178,58,.45) !important }
+.pcard-wrap:hover .pimg { transform:scale(1.09) }
+.pcard-wrap:hover .parrow { transform:translateX(6px);color:#E8B23A }
+.pcard-fav { transition:transform .55s cubic-bezier(.2,.7,.2,1) }
+.pcard-wrap:hover .pcard-fav { transform:translateY(-8px) }
 .mk-active { animation:mkpulse 1.6s ease-out infinite }
 .sk { background:linear-gradient(90deg,#10204A 0%,#1A2F5E 50%,#10204A 100%);background-size:840px 100%;animation:shimmer 1.4s linear infinite }
 .grain { position:absolute;inset:0;background-image:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='150'%20height='150'%3E%3Cfilter%20id='n'%3E%3CfeTurbulence%20type='fractalNoise'%20baseFrequency='0.9'%20numOctaves='2'%20stitchTiles='stitch'/%3E%3C/filter%3E%3Crect%20width='100%25'%20height='100%25'%20filter='url(%23n)'/%3E%3C/svg%3E");opacity:.05;pointer-events:none }
@@ -54,7 +61,7 @@ button { font-family: inherit; }
   .hdr { background:rgba(7,17,43,.97) !important }
   .grain { display:none !important }
   .kb-slide { animation:none !important;transform:scale(1.06) !important }
-  .pcard { transition:none }
+  .pcard, .pcard-fav { transition:none }
   .reveal { opacity:1;transform:none;transition:none }
   /* a bottomnav tem 64px; a Laís sobe para não tampar o botão Menu */
   .lia-fab { bottom:78px !important }

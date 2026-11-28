@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { type Property, formatPrice } from '@/lib/jetimob'
+import FavoritoBotao from '@/components/FavoritoBotao'
 
 // contratoAtivo: filtro de negócio ativo na listagem. Um imóvel "Compra,Locação"
 // visto na aba Alugar deve mostrar o valor de locação, não o de venda.
@@ -40,6 +41,9 @@ export default function PropertyCard({ property, contratoAtivo }: { property: Pr
   const specsText = getSpecs(property)
 
   return (
+    // O coração fica fora do link (botão dentro de <a> não é HTML válido) e
+    // flutua sobre a foto, no canto superior direito
+    <div className="pcard-wrap" style={{ position: 'relative' }}>
     <Link href={`/imovel/${property.codigo}`} className="pcard" style={{ cursor: 'pointer', background: '#10204A', border: '1px solid rgba(255,255,255,.08)', borderRadius: 14, overflow: 'hidden', display: 'block' }}>
       <div style={{ height: 228, position: 'relative', overflow: 'hidden' }}>
         {img ? (
@@ -66,7 +70,7 @@ export default function PropertyCard({ property, contratoAtivo }: { property: Pr
             </span>
           )}
         </span>
-        <span style={{ position: 'absolute', right: 16, top: 16, color: 'rgba(255,255,255,.8)', fontSize: 11 }}>{property.codigo}</span>
+        <span style={{ position: 'absolute', right: 64, top: 27, color: 'rgba(255,255,255,.8)', fontSize: 11 }}>{property.codigo}</span>
         <div style={{ position: 'absolute', left: 18, bottom: 14, fontSize: 11, letterSpacing: '.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,.85)' }}>{tipoBairro}</div>
       </div>
       <div style={{ padding: '20px 22px 24px' }}>
@@ -79,5 +83,7 @@ export default function PropertyCard({ property, contratoAtivo }: { property: Pr
         </div>
       </div>
     </Link>
+    <FavoritoBotao codigo={property.codigo} />
+    </div>
   )
 }

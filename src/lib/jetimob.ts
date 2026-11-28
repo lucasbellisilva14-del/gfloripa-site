@@ -6,6 +6,18 @@ export type PropertyImage = {
   titulo: string
 }
 
+// Vídeo do anúncio (v6). Na prática, link é o ID do YouTube (ex.:
+// "dTfL5jXCkTw"); por tolerância aceitamos também URL do YouTube ou Vimeo.
+export type PropertyVideo = {
+  link: string
+  titulo?: string | null
+  descricao?: string | null
+}
+
+// Tour 360 (v6). Nenhum imóvel o tinha preenchido em 11/2026, então o
+// formato exato não foi confirmado: aceitamos lista de { link } ou de URLs.
+export type PropertyTour = string | { link?: string | null; url?: string | null; titulo?: string | null }
+
 export type Property = {
   codigo: string
   titulo_anuncio: string
@@ -47,6 +59,9 @@ export type Property = {
   data_atualizacao?: string | null
   meta_title?: string | null
   meta_description?: string | null
+  videos?: PropertyVideo[] | null
+  tour360?: PropertyTour[] | PropertyTour | null
+  plantas?: PropertyImage[] | null
 }
 
 export type Condominio = {
@@ -132,6 +147,10 @@ function slimProperty(p: Property): Property {
     ...p,
     observacoes: (p.observacoes ?? '').slice(0, 300),
     imagens: p.imagens?.length ? [p.imagens[0]] : [],
+    // mídia só é usada na página do imóvel, que busca o detalhe completo
+    videos: undefined,
+    tour360: undefined,
+    plantas: undefined,
   }
 }
 
