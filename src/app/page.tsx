@@ -5,6 +5,7 @@ import HeroCarousel from '@/components/HeroCarousel'
 import TouristMap from '@/components/TouristMap'
 import Footer from '@/components/Footer'
 import PropertyCard from '@/components/PropertyCard'
+import GoogleReviews from '@/components/GoogleReviews'
 import { getAllProperties, type Property } from '@/lib/jetimob'
 
 const regions: { label: string; bairro: string; grad: string; col: string; row: string; img?: string; pos?: string }[] = [
@@ -119,6 +120,8 @@ export default async function Home() {
           )}
         </div>
       </section>
+
+      <GoogleReviews />
 
       <section className="sect cta-band reveal" style={{ background: '#10204A', borderTop: '1px solid rgba(232,178,58,.3)', padding: '50px 48px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 30 }}>
         <h2 className="sec-h2" style={{ fontFamily: "'Marcellus',serif", fontSize: 30, maxWidth: 560 }}>Quer vender ou alugar seu imóvel na Gamboa?</h2>

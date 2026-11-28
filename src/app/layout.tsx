@@ -5,6 +5,10 @@ import RevealObserver from "@/components/RevealObserver";
 import { ADS_ID } from "@/lib/gtag";
 import "./globals.css";
 
+// Google Analytics 4 (opcional): usa o mesmo gtag.js já carregado para o Ads.
+// Só aceita o formato G-XXXXXXX, já que o valor entra num script inline.
+const GA4_ID = /^G-[A-Z0-9]+$/.test(process.env.NEXT_PUBLIC_GA4_ID ?? "") ? process.env.NEXT_PUBLIC_GA4_ID : null;
+
 // Viewport explícita (sem maximum-scale nem user-scalable para não bloquear o zoom manual)
 export const viewport: Viewport = {
   width: "device-width",
@@ -66,7 +70,8 @@ export default function RootLayout({
           {`window.dataLayer = window.dataLayer || [];
             function gtag(){dataLayer.push(arguments);}
             gtag('js', new Date());
-            gtag('config', '${ADS_ID}');`}
+            gtag('config', '${ADS_ID}');${GA4_ID ? `
+            gtag('config', '${GA4_ID}');` : ""}`}
         </Script>
         {children}
         <RevealObserver />

@@ -82,6 +82,13 @@ Objetivo: autoridade da marca e tráfego pago no Google Ads.
 - ANTHROPIC_API_KEY= (console.anthropic.com; alimenta a Lia)
 - NEXT_PUBLIC_ADS_LEAD_LABEL= (rótulo da conversão "Lead site" do Google Ads;
   pendente de configuração)
+- NEXT_PUBLIC_GA4_ID= (opcional; ID do Google Analytics 4, formato G-XXXXXXX.
+  Com ela, o layout faz gtag('config', ID) no mesmo gtag.js do Ads)
+- NEXT_PUBLIC_GOOGLE_RATING= / NEXT_PUBLIC_GOOGLE_REVIEWS_COUNT= /
+  NEXT_PUBLIC_GOOGLE_PROFILE_URL= (opcionais; nota, ex. 4.9, total de
+  avaliações e link https do Perfil da Empresa no Google. Copiar do perfil
+  real, nunca inventar. Só com as três o bloco GoogleReviews aparece na home
+  e no Sobre)
 - Painel: PAINEL_SENHA, PAINEL_SESSION_SECRET, SUPABASE_URL,
   SUPABASE_SERVICE_ROLE_KEY, PAINEL_ANTHROPIC_MODEL (opcionais; ver
   docs/painel/README.md)
