@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
+import GoogleReviews from '@/components/GoogleReviews'
 import { getCorretores, type Corretor } from '@/lib/jetimob'
 
 export const metadata: Metadata = {
@@ -98,6 +99,8 @@ export default async function SobrePage() {
           </div>
         </div>
       </section>
+
+      <GoogleReviews />
 
       <section className="sect reveal" style={{ padding: '72px 48px', background: '#0B1738' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>

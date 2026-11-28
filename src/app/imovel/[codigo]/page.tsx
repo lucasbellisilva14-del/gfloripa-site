@@ -7,6 +7,10 @@ import InterestForm from '@/components/InterestForm'
 import { getProperty, getCorretorById, getAllProperties, formatPrice, type Property } from '@/lib/jetimob'
 import PropertyCard from '@/components/PropertyCard'
 import MapaImovel from '@/components/MapaImovel'
+import MidiaImovel from '@/components/MidiaImovel'
+import FavoritoBotao from '@/components/FavoritoBotao'
+import CompartilharBotao from '@/components/CompartilharBotao'
+import SimuladorFinanciamento from '@/components/SimuladorFinanciamento'
 
 const SITE_URL = 'https://www.nagamboaimoveis.com.br'
 
@@ -230,6 +234,14 @@ export default async function ImovelPage({
     specBoxes.push({ value: property.financiavel === 1 ? 'Sim' : 'Não', label: 'Financiável' })
   }
 
+  // Simulador só para venda com preço público e financiável (1) ou sem a informação
+  const mostrarSimulador =
+    contratoLabel === 'Venda' &&
+    property.valor_venda_visivel &&
+    (property.valor_venda ?? 0) > 0 &&
+    property.financiavel !== 0
+  const urlImovel = `${SITE_URL}/imovel/${property.codigo}`
+
   return (
     <div style={{ background: '#0A1430', minHeight: '100vh', fontFamily: "'Jost',sans-serif", color: '#fff' }}>
       <script
@@ -265,6 +277,10 @@ export default async function ImovelPage({
               </div>
               <h1 style={{ fontFamily: "'Marcellus',serif", fontSize: 34, lineHeight: 1.16, margin: '10px 0 8px' }}>{property.titulo_anuncio}</h1>
               <div style={{ fontSize: 14, color: 'rgba(255,255,255,.62)' }}>{localText}</div>
+              <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+                <FavoritoBotao codigo={property.codigo} variante="pagina" />
+                <CompartilharBotao codigo={property.codigo} titulo={property.titulo_anuncio || `Imóvel ${property.codigo}`} url={urlImovel} />
+              </div>
               <div style={{ fontFamily: "'Marcellus',serif", fontSize: 34, color: '#E8B23A', margin: '22px 0 4px' }}>{preco}</div>
               <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,.5)' }}>
                 {property.valor_locacao && contratoLabel !== 'Venda' ? 'Valor mensal' : ''}
@@ -308,6 +324,12 @@ export default async function ImovelPage({
                   <p style={{ fontSize: 15, lineHeight: 1.7, color: 'rgba(255,255,255,.72)', whiteSpace: 'pre-line' }}>{property.observacoes}</p>
                 </>
               )}
+              <MidiaImovel
+                videos={property.videos}
+                tour360={property.tour360}
+                plantas={property.plantas}
+                titulo={property.titulo_anuncio || `Imóvel ${property.codigo}`}
+              />
             </div>
 
             <div>
@@ -321,6 +343,11 @@ export default async function ImovelPage({
                     <div style={{ width: 18, height: 18, borderRadius: '50%', background: '#E8B23A', margin: '0 auto 6px', boxShadow: '0 0 0 8px rgba(232,178,58,.25)' }} />
                     <div style={{ fontSize: 12, color: 'rgba(255,255,255,.8)' }}>{property.endereco_bairro}</div>
                   </div>
+                </div>
+              )}
+              {mostrarSimulador && (
+                <div style={{ marginTop: 32 }}>
+                  <SimuladorFinanciamento valor={property.valor_venda as number} codigo={property.codigo} />
                 </div>
               )}
             </div>
