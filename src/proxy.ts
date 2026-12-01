@@ -52,9 +52,14 @@ export async function proxy(request: NextRequest) {
 // (a própria rota confere o token) e, na Vercel, o tráfego que passa pelo
 // proxy conta como transferência também. A lista ROTAS_TOKEN acima continua
 // como defesa, caso o matcher mude.
-// A raiz entra no matcher só para o host do painel levar ao /painel; no site
-// ela segue direto. As rotas da ponte, no host do painel, chegam direto na
+// A raiz entra no matcher só quando o host é o do painel (painel.*), para
+// levar ao /painel. Na home do site o proxy nem roda: na Vercel cada execução
+// dele conta como uso. As rotas da ponte, no host do painel, chegam direto na
 // rota (o token é conferido lá).
 export const config = {
-  matcher: ['/', '/painel/:path*', '/api/painel/((?!whatsapp/(?:entrada|estado|sessao|comando|contatos)$).*)'],
+  matcher: [
+    { source: '/', has: [{ type: 'header', key: 'host', value: 'painel\\..*' }] },
+    '/painel/:path*',
+    '/api/painel/((?!whatsapp/(?:entrada|estado|sessao|comando|contatos)$).*)',
+  ],
 }
