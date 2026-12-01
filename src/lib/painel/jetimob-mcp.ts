@@ -12,7 +12,11 @@ import type { PainelDb } from './db'
 
 export const MCP_URL = (process.env.JETIMOB_MCP_URL ?? 'https://mcp.jetimob.com/mcp').replace(/\/$/, '')
 const MCP_ORIGEM = new URL(MCP_URL).origin
-const VERSAO_PROTOCOLO = '2025-06-18'
+// Versões do protocolo MCP, da mais nova para a mais antiga. Servidores novos
+// às vezes recusam com erro 500 a versão que não conhecem; o painel tenta a
+// seguinte. A que funcionou fica guardada em memória.
+const VERSOES_PROTOCOLO = ['2025-06-18', '2025-03-26', '2024-11-05']
+let versaoAceita: string | null = null
 const TEMPO_LIMITE_MS = 20000
 
 export type TokenJetimob = {
@@ -202,7 +206,15 @@ async function lerResposta(res: Response): Promise<{ result?: unknown; error?: {
   return JSON.parse(texto)
 }
 
-async function rpc(token: string, metodo: string, params: unknown, sessao: string | null): Promise<{ resultado: unknown; sessao: string | null }> {
+class ErroHttpMcp extends Error {
+  status: number
+  constructor(metodo: string, status: number, corpo: string) {
+    super(`Jetimob MCP ${metodo}: HTTP ${status}${corpo ? ` ${corpo.slice(0, 200)}` : ''}`)
+    this.status = status
+  }
+}
+
+async function rpc(token: string, metodo: string, params: unknown, sessao: string | null, versao: string | null): Promise<{ resultado: unknown; sessao: string | null }> {
   const controle = new AbortController()
   const timer = setTimeout(() => controle.abort(), TEMPO_LIMITE_MS)
   try {
@@ -214,13 +226,18 @@ async function rpc(token: string, metodo: string, params: unknown, sessao: strin
         'content-type': 'application/json',
         accept: 'application/json, text/event-stream',
         authorization: `Bearer ${token}`,
-        'mcp-protocol-version': VERSAO_PROTOCOLO,
+        ...(versao ? { 'mcp-protocol-version': versao } : {}),
         ...(sessao ? { 'mcp-session-id': sessao } : {}),
       },
-      body: JSON.stringify({ jsonrpc: '2.0', id: crypto.randomUUID(), method: metodo, params }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method: metodo, params }),
     })
     if (res.status === 401) throw new ErroSemConexao()
-    if (!res.ok) throw new Error(`Jetimob MCP ${metodo}: HTTP ${res.status} ${(await res.text().catch(() => '')).slice(0, 200)}`)
+    if (!res.ok) {
+      const corpo = await res.text().catch(() => '')
+      // registro completo para diagnóstico nos logs do servidor (sem o token)
+      console.error(`Jetimob MCP ${metodo} (versão ${versao ?? 'nenhuma'}): HTTP ${res.status}`, JSON.stringify(Object.fromEntries(res.headers)), corpo.slice(0, 2000))
+      throw new ErroHttpMcp(metodo, res.status, corpo)
+    }
     const novaSessao = res.headers.get('mcp-session-id') ?? sessao
     const r = await lerResposta(res)
     if (r.error) throw new Error(`Jetimob MCP ${metodo}: ${r.error.message ?? 'erro'}`)
@@ -230,7 +247,7 @@ async function rpc(token: string, metodo: string, params: unknown, sessao: strin
   }
 }
 
-async function notificar(token: string, sessao: string | null): Promise<void> {
+async function notificar(token: string, sessao: string | null, versao: string | null): Promise<void> {
   await fetch(MCP_URL, {
     method: 'POST',
     cache: 'no-store',
@@ -238,24 +255,48 @@ async function notificar(token: string, sessao: string | null): Promise<void> {
       'content-type': 'application/json',
       accept: 'application/json, text/event-stream',
       authorization: `Bearer ${token}`,
-      'mcp-protocol-version': VERSAO_PROTOCOLO,
+      ...(versao ? { 'mcp-protocol-version': versao } : {}),
       ...(sessao ? { 'mcp-session-id': sessao } : {}),
     },
     body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
   }).catch(() => {})
 }
 
-// Abre uma sessão MCP, roda a função e encerra.
+// Abre uma sessão MCP e roda a função. Tenta as versões do protocolo em
+// ordem; se o servidor recusar todas no initialize, segue sem sessão (alguns
+// servidores sem estado respondem tools/list direto).
 async function comSessao<T>(db: PainelDb, corretorId: number, fn: (chamar: (metodo: string, params: unknown) => Promise<unknown>) => Promise<T>): Promise<T> {
   const token = await tokenValido(db, corretorId)
-  const inicio = await rpc(token, 'initialize', { protocolVersion: VERSAO_PROTOCOLO, capabilities: {}, clientInfo: { name: 'painel-nagamboa', version: '1.0' } }, null)
-  let sessao = inicio.sessao
-  await notificar(token, sessao)
-  return fn(async (metodo, params) => {
-    const r = await rpc(token, metodo, params, sessao)
+  let sessao: string | null = null
+  let versao: string | null = null
+  let ultimoErro: unknown = null
+  const tentativas = versaoAceita ? [versaoAceita, ...VERSOES_PROTOCOLO.filter((v) => v !== versaoAceita)] : VERSOES_PROTOCOLO
+  for (const v of tentativas) {
+    try {
+      const inicio = await rpc(token, 'initialize', { protocolVersion: v, capabilities: {}, clientInfo: { name: 'painel-nagamboa', version: '1.0' } }, null, v)
+      const combinada = (inicio.resultado as { protocolVersion?: string } | null)?.protocolVersion
+      versao = combinada ?? v
+      versaoAceita = v
+      sessao = inicio.sessao
+      break
+    } catch (err) {
+      if (err instanceof ErroSemConexao) throw err
+      ultimoErro = err
+    }
+  }
+  if (versao) await notificar(token, sessao, versao)
+  const chamar = async (metodo: string, params: unknown) => {
+    const r = await rpc(token, metodo, params, sessao, versao)
     sessao = r.sessao
     return r.resultado
-  })
+  }
+  try {
+    return await fn(chamar)
+  } catch (err) {
+    // sem initialize aceito e sem resposta direta: mostra o erro original
+    if (!versao && ultimoErro && !(err instanceof ErroSemConexao)) throw ultimoErro
+    throw err
+  }
 }
 
 export async function listarFerramentas(db: PainelDb, corretorId: number): Promise<FerramentaMcp[]> {
