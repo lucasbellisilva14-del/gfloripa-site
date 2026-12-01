@@ -5,6 +5,7 @@
 import type { PainelDb, PatchEstadoWhatsapp } from './db'
 import { LIMITE_LISTA_CHATS, normalizarTelefone, ordenarClientes } from './db'
 import type { Analise, ChatWhatsapp, Cliente, ComandoWhatsapp, Conversa, Corretor, EstadoWhatsapp, ImovelInteresse, Lembrete, MensagemRecebida, MensagemWhatsapp } from './tipos'
+import { MARCA_TEXTO_APAGADO } from './tipos'
 
 type Linha = Record<string, unknown>
 
@@ -156,6 +157,18 @@ export function criarDbSupabase(): PainelDb {
         }),
       })
       return linhas[0]
+    },
+    async limparDadosAntigos(antesIso, marcador) {
+      const conversas = await rest<{ id: string }[]>('conversas', {
+        method: 'PATCH',
+        query: `select=id&criado_em=lt.${q(antesIso)}&texto=not.like.${q(`${MARCA_TEXTO_APAGADO}*`)}`,
+        body: JSON.stringify({ texto: marcador }),
+      })
+      const mensagens = await rest<{ id: string }[]>('whatsapp_mensagens', {
+        method: 'DELETE',
+        query: `select=id&data=lt.${q(antesIso)}`,
+      })
+      return { conversas: conversas.length, mensagens: mensagens.length }
     },
     async mesclarClientes(origemId, destinoId, patchDestino) {
       const destinoExiste = await rest<{ id: string }[]>('clientes', { query: `select=id&id=eq.${q(destinoId)}&limit=1` })

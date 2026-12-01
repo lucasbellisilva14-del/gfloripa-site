@@ -1,5 +1,6 @@
-import { type NextRequest } from 'next/server'
+import { after, type NextRequest } from 'next/server'
 import { getDb } from '@/lib/painel/db'
+import { limpezaAutomatica } from '@/lib/painel/limpeza'
 import { exigirTokenPonte } from '@/lib/painel/whatsapp-token'
 import { exigirCorretor } from '@/lib/painel/sessao'
 import type { DiagnosticoWhatsapp, StatusWhatsapp } from '@/lib/painel/tipos'
@@ -31,6 +32,8 @@ export async function POST(request: NextRequest) {
     detalhe: body.detalhe === undefined ? undefined : body.detalhe ? String(body.detalhe).slice(0, 500) : null,
     diagnostico: body.diagnostico === undefined ? undefined : normalizarDiagnostico(body.diagnostico),
   })
+  // O pulso chega a cada minuto: aproveita para a limpeza diária, se ligada.
+  after(() => limpezaAutomatica(db).catch((err) => console.error('[painel] limpeza automática', err)))
   return Response.json({ ok: true, estado })
 }
 

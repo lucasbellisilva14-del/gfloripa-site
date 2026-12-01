@@ -3,6 +3,8 @@ import EquipeEditor from '@/components/painel/EquipeEditor'
 import JetimobMcp from '@/components/painel/JetimobMcp'
 import MinhaSenha from '@/components/painel/MinhaSenha'
 import ModeloIa from '@/components/painel/ModeloIa'
+import LimpezaDados from '@/components/painel/LimpezaDados'
+import { obterRetencaoDias, obterUltimaLimpeza, type ResultadoLimpeza } from '@/lib/painel/limpeza'
 import { custoPorAnalise, idDoModelo, modeloDasAnalises, nivelDoModelo, type NivelModelo } from '@/lib/painel/metas-e-modelo'
 import { lerPadraoArquivo, obterPadraoAtendimento } from '@/lib/painel/padrao-atendimento'
 import { getDb, supabaseConfigurado } from '@/lib/painel/db'
@@ -45,6 +47,9 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
     ia = { nivel, custo: custoPorAnalise(recentes), custo30Usd: no30.reduce((s, a) => s + (a.custo_usd || 0), 0), analises30: no30.length }
   }
   const modeloAtual = await modeloDasAnalises(db)
+  const retencao: { dias: number; ultima: ResultadoLimpeza | null } | null = gestor
+    ? { dias: await obterRetencaoDias(db), ultima: await obterUltimaLimpeza(db) }
+    : null
 
   const itens: [string, boolean, string][] = [
     ['I.A. (ANTHROPIC_API_KEY)', iaDisponivel(), iaDisponivel() ? `modelo ${modeloAtual}` : 'análise devolve exemplo fixo'],
@@ -81,6 +86,12 @@ export default async function ConfiguracoesPage({ searchParams }: { searchParams
         <section className="p-card" style={{ marginBottom: 16 }}>
           <div className="p-card-head"><h2>I.A. das análises</h2><span className="p-small p-muted">vale para toda a equipe</span></div>
           <ModeloIa nivel={ia.nivel} modelos={{ padrao: idDoModelo('padrao'), economico: idDoModelo('economico') }} custo={ia.custo} custo30Usd={ia.custo30Usd} analises30={ia.analises30} />
+        </section>
+      )}
+      {retencao && (
+        <section className="p-card" style={{ marginBottom: 16 }}>
+          <div className="p-card-head"><h2>Limpeza de conversas antigas</h2><span className="p-small p-muted">vale para toda a equipe</span></div>
+          <LimpezaDados dias={retencao.dias} ultima={retencao.ultima} />
         </section>
       )}
       <section className="p-card" style={{ marginBottom: 16 }}>

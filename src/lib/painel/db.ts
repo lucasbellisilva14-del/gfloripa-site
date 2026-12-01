@@ -125,6 +125,10 @@ export interface PainelDb {
   criarConversa(input: NovaConversa): Promise<Conversa>
   obterConversa(id: string): Promise<Conversa | null>
   listarConversasDoCliente(clienteId: string): Promise<Conversa[]>
+  // Retenção: troca o texto bruto das conversas guardadas antes de antesIso
+  // pelo marcador e apaga as mensagens do WhatsApp anteriores. Análises,
+  // fichas e lembretes ficam. Devolve quantas linhas mudaram.
+  limparDadosAntigos(antesIso: string, marcador: string): Promise<{ conversas: number; mensagens: number }>
 
   criarAnalise(input: NovaAnalise): Promise<Analise>
   obterAnalise(id: string): Promise<Analise | null>

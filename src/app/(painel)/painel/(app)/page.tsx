@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { after } from 'next/server'
+import { limpezaAutomatica } from '@/lib/painel/limpeza'
 import { getCorretorLogado } from '@/lib/painel/sessao'
 import { getDb } from '@/lib/painel/db'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
@@ -30,6 +32,8 @@ function resumoDoDia(clientes: Cliente[], chats: ChatWhatsapp[]) {
 export default async function DashboardPage() {
   const corretor = (await getCorretorLogado())!
   const db = await getDb()
+  // Limpeza diária das conversas antigas (se ligada), depois de responder.
+  after(() => limpezaAutomatica(db).catch((err) => console.error('[painel] limpeza automática', err)))
   const [clientes, lembretesPendentes, analisesRecentes, chats] = await Promise.all([
     db.listarClientes(corretor.id),
     db.listarLembretes({ corretor_id: corretor.id, status: 'pendente' }),

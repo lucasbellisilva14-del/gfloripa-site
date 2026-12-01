@@ -188,6 +188,12 @@ Clientes, telefones, e-mails e conversas são dados pessoais. No painel:
   chave fica no servidor. Vale citar a finalidade na política de privacidade
   (pendência já conhecida do site).
 - Rotas do painel têm `robots: noindex`.
+- **Limpeza automática** (`lib/painel/limpeza.ts`, Configurações, só o
+  gestor): prazo de 90, 180 ou 365 dias (começa desligada). O que passa do
+  prazo tem o texto bruto da conversa trocado por um aviso e as mensagens do
+  WhatsApp apagadas; fichas, análises e lembretes ficam. Roda no máximo uma
+  vez por dia, puxada pelo pulso da ponte e pela tela inicial; há também o
+  botão Limpar agora. Config `retencao_dias` e `limpeza_ultima`.
 
 ## Equipe e logins
 

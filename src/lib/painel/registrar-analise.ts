@@ -15,7 +15,7 @@ import type { ImagemEnviada } from './extrair-conteudo'
 import { getDb, normalizarTelefone } from './db'
 import { modeloDasAnalises } from './metas-e-modelo'
 import type { Analise, Cliente, Conversa, CorretorLogado, TipoCliente } from './tipos'
-import { ROTULO_ESTAGIO, ROTULO_TEMPERATURA, ROTULO_TIPO_CLIENTE } from './tipos'
+import { MARCA_TEXTO_APAGADO, ROTULO_ESTAGIO, ROTULO_TEMPERATURA, ROTULO_TIPO_CLIENTE } from './tipos'
 
 export type EntradaRegistro = {
   corretor: CorretorLogado
@@ -68,7 +68,7 @@ export function montarHistorico(cliente: Cliente, conversas: Conversa[], analise
   }
 
   // conversas mais recentes primeiro, até o limite de caracteres
-  const ordenadas = [...conversas].sort((a, b) => b.data_conversa.localeCompare(a.data_conversa))
+  const ordenadas = conversas.filter((c) => !c.texto.startsWith(MARCA_TEXTO_APAGADO)).sort((a, b) => b.data_conversa.localeCompare(a.data_conversa))
   const trechos: string[] = []
   let total = 0
   for (const c of ordenadas) {
