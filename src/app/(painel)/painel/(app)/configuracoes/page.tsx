@@ -1,5 +1,6 @@
 import PadraoEditor from '@/components/painel/PadraoEditor'
 import EquipeEditor from '@/components/painel/EquipeEditor'
+import JetimobMcp from '@/components/painel/JetimobMcp'
 import MinhaSenha from '@/components/painel/MinhaSenha'
 import { lerPadraoArquivo, obterPadraoAtendimento } from '@/lib/painel/padrao-atendimento'
 import { getDb, supabaseConfigurado } from '@/lib/painel/db'
@@ -10,7 +11,8 @@ import { getCorretorLogado } from '@/lib/painel/sessao'
 import { getCorretores } from '@/lib/jetimob'
 import type { Corretor } from '@/lib/painel/tipos'
 
-export default async function ConfiguracoesPage() {
+export default async function ConfiguracoesPage({ searchParams }: { searchParams: Promise<{ jetimob?: string; detalhe?: string }> }) {
+  const { jetimob: resultadoJetimob, detalhe: detalheJetimob } = await searchParams
   const corretor = (await getCorretorLogado())!
   const [padrao, arquivo, db] = await Promise.all([obterPadraoAtendimento(), lerPadraoArquivo(), getDb()])
   const gestor = corretor.papel === 'gestor'
@@ -64,6 +66,10 @@ export default async function ConfiguracoesPage() {
           )}
         </section>
       )}
+      <section className="p-card" style={{ marginBottom: 16 }}>
+        <div className="p-card-head"><h2>Jetimob (CRM)</h2><span className="p-small p-muted">conexão do seu usuário</span></div>
+        <JetimobMcp resultado={resultadoJetimob ?? null} detalhe={detalheJetimob ?? null} />
+      </section>
       <section className="p-card" style={{ marginBottom: 16 }}>
         <div className="p-card-head"><h2>Integrações</h2><span className="p-small p-muted">{corretor.papel === 'gestor' ? 'Gestor' : 'Corretor'}: {corretor.nome} (#{corretor.id})</span></div>
         <ul className="p-list">
