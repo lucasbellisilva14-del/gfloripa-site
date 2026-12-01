@@ -61,6 +61,8 @@ export type EntradaAnalise = {
   clienteTelefone?: string | null
   codigoImovel?: string | null
   tipoCliente?: TipoCliente | null
+  // modelo escolhido pelo gestor (padrão ou econômico); sem ele, o do servidor
+  modelo?: string | null
 }
 
 export type SaidaAnalise = {
@@ -196,7 +198,7 @@ export async function analisarConversa(e: EntradaAnalise): Promise<SaidaAnalise>
   const apiKey = process.env.ANTHROPIC_API_KEY
   if (!apiKey) return analiseDemo(e)
 
-  const modelo = modeloAnalise()
+  const modelo = e.modelo || modeloAnalise()
   const { texto: padrao } = await obterPadraoAtendimento()
 
   const res = await fetch('https://api.anthropic.com/v1/messages', {

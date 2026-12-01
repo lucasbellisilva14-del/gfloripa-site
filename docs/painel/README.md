@@ -236,6 +236,19 @@ responsável; a API recusa qualquer escrita do gestor em dados alheios.
   Sem `ANTHROPIC_API_KEY`, monta uma versão só com os números.
 - **Filtro** `?corretor=<id>` restringe listas, pontos fortes e lacunas a um
   corretor.
+- **Comparação semanal e metas**: análises e clientes novos dos últimos 7 dias
+  contra os 7 anteriores, por corretor e da equipe. O gestor define metas
+  semanais por corretor (análises e clientes novos) na própria tela; ficam em
+  `config` (chave `metas_equipe`, `lib/painel/metas-e-modelo.ts`).
+- **Reunião da semana** (`/painel/equipe/reuniao`): página para abrir ou
+  imprimir na reunião, com os números da semana, metas, pauta sugerida por
+  regras simples (`lib/painel/reuniao.ts`), pendências e as prioridades do
+  último relatório da I.A.
+- **Custo da I.A.**: custo de 30 dias por corretor na tabela. Em
+  Configurações o gestor escolhe o modelo das análises do dia a dia: Padrão
+  (`PAINEL_ANTHROPIC_MODEL` ou Sonnet) ou Econômico (Haiku, cerca de 20 vezes
+  mais barato). Fica em `config` (chave `modelo_analise`); o relatório da
+  equipe usa sempre o padrão.
 
 ## Padrão de atendimento
 

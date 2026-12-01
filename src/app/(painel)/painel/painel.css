@@ -243,3 +243,10 @@ body:has(.painel-shell) { padding-bottom: 0 !important; }
   .painel-shell h1 { font-size: 24px; }
   .p-stat strong { font-size: 26px; }
 }
+
+/* Impressão (Reunião da semana): só o conteúdo, sem menu. */
+@media print {
+  .p-side, .p-topbar, .p-nao-imprimir { display: none !important; }
+  .p-main { padding: 0; max-width: none; }
+  .p-card { break-inside: avoid; box-shadow: none; }
+}
