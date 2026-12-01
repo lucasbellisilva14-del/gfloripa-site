@@ -21,7 +21,11 @@ export type ResumoCorretor = {
   quentesParados: number // quentes sem interação há mais de 3 dias
   analisesTotal: number
   analisesSemana: number
+  analisesSemanaAnterior: number // de 14 a 7 dias atrás
   analises30: number
+  novosClientesSemana: number
+  novosClientesSemanaAnterior: number
+  custo30Usd: number // custo da I.A. nas análises deste corretor em 30 dias
   notaAtendimento: number | null // média da qualidade do atendimento (0 a 100)
   notaTemperatura: number | null // média da nota de temperatura dos clientes
   lembretesPendentes: number
@@ -52,7 +56,10 @@ export type VisaoEquipe = {
     semAnalise: number
     analisesTotal: number
     analisesSemana: number
+    analisesSemanaAnterior: number
     analises30: number
+    novosClientesSemana: number
+    novosClientesSemanaAnterior: number
     notaAtendimento: number | null
     lembretesAtrasados: number
     lembretesHoje: number
@@ -129,6 +136,8 @@ export async function montarVisaoEquipe(db: PainelDb, agora = new Date()): Promi
   }
 
   const semanaIso = new Date(agora.getTime() - 7 * DIA).toISOString()
+  const semanaAnteriorIso = new Date(agora.getTime() - 14 * DIA).toISOString()
+  const naSemanaAnterior = (iso: string) => iso >= semanaAnteriorIso && iso < semanaIso
   const mesIso = new Date(agora.getTime() - 30 * DIA).toISOString()
   const tresDias = agora.getTime() - 3 * DIA
   const nomeCliente = new Map(clientes.map((c) => [c.id, c.nome]))
@@ -173,7 +182,11 @@ export async function montarVisaoEquipe(db: PainelDb, agora = new Date()): Promi
       quentesParados: quentesParados.length,
       analisesTotal: minhas.length,
       analisesSemana: minhas.filter((a) => a.criado_em >= semanaIso).length,
+      analisesSemanaAnterior: minhas.filter((a) => naSemanaAnterior(a.criado_em)).length,
       analises30: no30.length,
+      novosClientesSemana: meus.filter((c) => c.criado_em >= semanaIso).length,
+      novosClientesSemanaAnterior: meus.filter((c) => naSemanaAnterior(c.criado_em)).length,
+      custo30Usd: no30.reduce((s, a) => s + (a.custo_usd || 0), 0),
       notaAtendimento: media(baseQualidade.map((a) => a.resultado.qualidade_atendimento?.nota).filter((n): n is number => typeof n === 'number')),
       notaTemperatura: media(meus.map((c) => c.nota_temperatura).filter((n): n is number => typeof n === 'number')),
       lembretesPendentes: meusLembretes.length,
@@ -207,7 +220,10 @@ export async function montarVisaoEquipe(db: PainelDb, agora = new Date()): Promi
       semAnalise: clientes.filter((c) => !c.temperatura).length,
       analisesTotal: analises.length,
       analisesSemana: analises.filter((a) => a.criado_em >= semanaIso).length,
+      analisesSemanaAnterior: analises.filter((a) => naSemanaAnterior(a.criado_em)).length,
       analises30: no30.length,
+      novosClientesSemana: clientes.filter((c) => c.criado_em >= semanaIso).length,
+      novosClientesSemanaAnterior: clientes.filter((c) => naSemanaAnterior(c.criado_em)).length,
       notaAtendimento: media(baseQualidade.map((a) => a.resultado.qualidade_atendimento?.nota).filter((n): n is number => typeof n === 'number')),
       lembretesAtrasados: pendentes.filter((l) => classificarLembrete(l.data) === 'atrasado').length,
       lembretesHoje: pendentes.filter((l) => classificarLembrete(l.data) === 'hoje').length,

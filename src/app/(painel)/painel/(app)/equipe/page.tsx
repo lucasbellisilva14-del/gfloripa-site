@@ -6,6 +6,9 @@ import { montarVisaoEquipe } from '@/lib/painel/equipe'
 import { obterRelatorioGuardado } from '@/lib/painel/relatorio-equipe'
 import { iaDisponivel } from '@/lib/painel/analise'
 import RelatorioEquipe from '@/components/painel/RelatorioEquipe'
+import MetasEquipe from '@/components/painel/MetasEquipe'
+import { NaMeta, Variacao } from '@/components/painel/Variacao'
+import { obterMetas } from '@/lib/painel/metas-e-modelo'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
 import { formatarData, formatarUsd, iniciais, tempoRelativo } from '@/lib/painel/formato'
 import { ESTAGIOS, ROTULO_ESTAGIO, ROTULO_STATUS_WHATSAPP, ROTULO_TEMPERATURA } from '@/lib/painel/tipos'
@@ -19,7 +22,7 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
   const filtro = filtroBruto ? Number(filtroBruto) : null
 
   const db = await getDb()
-  const [visao, relatorio] = await Promise.all([montarVisaoEquipe(db), obterRelatorioGuardado(db)])
+  const [visao, relatorio, metas] = await Promise.all([montarVisaoEquipe(db), obterRelatorioGuardado(db), obterMetas(db)])
   const t = visao.totais
   const selecionado = filtro ? visao.porCorretor.find((r) => r.corretor.id === filtro) ?? null : null
   const clientes = (selecionado ? visao.clientes.filter((c) => c.corretor_id === selecionado.corretor.id) : visao.clientes).slice(0, 60)
@@ -34,19 +37,22 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
           <h1>Equipe</h1>
           <p>Visão do gestor: carteira, atendimento e evolução de cada corretor. Somente leitura: as fichas abrem para consulta.</p>
         </div>
-        {selecionado && <Link href="/painel/equipe" className="p-btn">Ver equipe inteira</Link>}
+        <div className="p-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          {selecionado && <Link href="/painel/equipe" className="p-btn">Ver equipe inteira</Link>}
+          <Link href="/painel/equipe/reuniao" className="p-btn p-btn-primary" data-teste="link-reuniao">Reunião da semana</Link>
+        </div>
       </div>
 
       <div className="p-grid p-grid-4" style={{ marginBottom: 18 }}>
         <div className="p-card p-stat">
           <small>Clientes da equipe</small>
           <strong>{t.clientes}</strong>
-          <span>{t.quentes} quentes · {t.semAnalise} sem análise</span>
+          <span>{t.novosClientesSemana} novos na semana <Variacao atual={t.novosClientesSemana} anterior={t.novosClientesSemanaAnterior} /> · {t.quentes} quentes</span>
         </div>
         <div className="p-card p-stat">
           <small>Análises</small>
           <strong>{t.analisesSemana}</strong>
-          <span>na semana · {t.analises30} em 30 dias · {t.analisesTotal} no total</span>
+          <span>na semana <Variacao atual={t.analisesSemana} anterior={t.analisesSemanaAnterior} /> · {t.analises30} em 30 dias · {t.analisesTotal} no total</span>
         </div>
         <div className="p-card p-stat">
           <small>Nota do atendimento</small>
@@ -63,7 +69,7 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
       <section className="p-card" style={{ marginBottom: 16 }}>
         <div className="p-card-head"><h2>Por corretor</h2><span className="p-small p-muted">clique no nome para filtrar as listas abaixo</span></div>
         <table className="p-table" data-teste="equipe-corretores">
-          <thead><tr><th>Corretor</th><th>Clientes</th><th>Quentes</th><th>Análises (semana / total)</th><th>Atendimento</th><th>Lembretes</th><th>WhatsApp</th><th>Última atividade</th></tr></thead>
+          <thead><tr><th>Corretor</th><th>Clientes</th><th>Quentes</th><th>Análises na semana</th><th>Novos na semana</th><th>Atendimento</th><th>Lembretes</th><th>WhatsApp</th><th>Última atividade</th></tr></thead>
           <tbody>
             {visao.porCorretor.map((r) => (
               <tr key={r.corretor.id} style={{ opacity: r.corretor.ativo ? 1 : 0.55, background: selecionado?.corretor.id === r.corretor.id ? 'rgba(232,178,58,.08)' : undefined }}>
@@ -78,7 +84,8 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
                 </td>
                 <td data-rotulo="Clientes">{r.clientes}{r.semAnalise ? <span className="p-small p-muted"> · {r.semAnalise} sem análise</span> : null}</td>
                 <td data-rotulo="Quentes">{r.quentes}{r.quentesParados ? <span className="p-small" style={{ color: 'var(--p-danger)' }}> · {r.quentesParados} parado(s)</span> : null}</td>
-                <td data-rotulo="Análises">{r.analisesSemana} / {r.analisesTotal}</td>
+                <td data-rotulo="Análises na semana"><NaMeta valor={r.analisesSemana} meta={metas.analises_semana} /> <Variacao atual={r.analisesSemana} anterior={r.analisesSemanaAnterior} /><div className="p-small p-muted">{r.analisesTotal} no total · I.A. {formatarUsd(r.custo30Usd)} em 30 dias</div></td>
+                <td data-rotulo="Novos na semana"><NaMeta valor={r.novosClientesSemana} meta={metas.novos_clientes_semana} /> <Variacao atual={r.novosClientesSemana} anterior={r.novosClientesSemanaAnterior} /></td>
                 <td data-rotulo="Atendimento">
                   {r.notaAtendimento === null ? <span className="p-muted">sem dados</span> : (
                     <span className="p-row" style={{ gap: 8 }}>
@@ -100,6 +107,11 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
             ))}
           </tbody>
         </table>
+      </section>
+
+      <section className="p-card" style={{ marginBottom: 16 }}>
+        <div className="p-card-head"><h2>Metas da semana</h2><span className="p-small p-muted">por corretor, contando os últimos 7 dias</span></div>
+        <MetasEquipe metas={metas} />
       </section>
 
       <div style={{ marginBottom: 16 }}>
@@ -202,3 +214,4 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
     </>
   )
 }
+

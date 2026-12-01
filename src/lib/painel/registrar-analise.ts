@@ -13,6 +13,7 @@
 import { analisarConversa, type HistoricoCliente, type SaidaAnalise } from './analise'
 import type { ImagemEnviada } from './extrair-conteudo'
 import { getDb, normalizarTelefone } from './db'
+import { modeloDasAnalises } from './metas-e-modelo'
 import type { Analise, Cliente, Conversa, CorretorLogado, TipoCliente } from './tipos'
 import { ROTULO_ESTAGIO, ROTULO_TEMPERATURA, ROTULO_TIPO_CLIENTE } from './tipos'
 
@@ -126,6 +127,7 @@ export async function analisarERegistrar(e: EntradaRegistro): Promise<ResultadoR
     codigoImovel: e.codigoImovel,
     tipoCliente: tipoFixado,
     historico,
+    modelo: await modeloDasAnalises(db),
   })
   const r = saida.resultado
 
