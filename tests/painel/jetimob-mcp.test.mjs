@@ -62,3 +62,14 @@ test('servidor sem initialize: segue direto para tools/list', async () => {
 test('sem token guardado: pede para conectar', async () => {
   await assert.rejects(() => listarFerramentas(db, 1001), /Conecte o Jetimob/)
 })
+
+test('diagnóstico testa as variações e nunca devolve o token', async () => {
+  const { diagnosticar } = await import('../../src/lib/painel/jetimob-mcp.ts')
+  modo = 'sem-initialize'
+  const d = await diagnosticar(db, 77723)
+  assert.ok(d.testes.length >= 7)
+  assert.equal(d.testes.find((t) => t.nome.startsWith('initialize 2025-06-18')).status, 500)
+  assert.equal(d.testes.find((t) => t.nome === 'tools/list direto').status, 200)
+  assert.equal(d.testes.find((t) => t.nome.includes('sem token')).status, 401)
+  assert.ok(!JSON.stringify(d).includes('token-ok'))
+})

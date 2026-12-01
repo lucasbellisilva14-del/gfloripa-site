@@ -326,3 +326,69 @@ export async function chamarFerramenta(db: PainelDb, corretorId: number, nome: s
     return { texto, erro: Boolean(r.isError), estruturado: r.structuredContent ?? null }
   })
 }
+
+// ---- diagnóstico -------------------------------------------------------------
+// Testa variações do pedido ao MCP com o token do corretor e devolve o que a
+// Jetimob respondeu em cada uma (status, cabeçalhos úteis, começo do corpo).
+// O token nunca entra no resultado.
+
+export type TesteMcp = { nome: string; status: number | null; tipo: string | null; cabecalhos: Record<string, string>; corpo: string }
+
+export async function diagnosticar(db: PainelDb, corretorId: number): Promise<{ token: { expira_em: string | null; tamanho: number }; testes: TesteMcp[] }> {
+  const t = await tokenGuardado(db, corretorId)
+  if (!t) throw new ErroSemConexao()
+  const token = await tokenValido(db, corretorId)
+  const init = (v: string) => ({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: v, capabilities: {}, clientInfo: { name: 'painel-nagamboa', version: '1.0' } } })
+  const lista = { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }
+  const variacoes: { nome: string; metodo: 'GET' | 'POST'; corpo?: unknown; accept: string; extra?: Record<string, string>; semToken?: boolean }[] = [
+    { nome: 'initialize 2025-06-18', metodo: 'POST', corpo: init('2025-06-18'), accept: 'application/json, text/event-stream', extra: { 'mcp-protocol-version': '2025-06-18' } },
+    { nome: 'initialize 2025-03-26 sem cabeçalho de versão', metodo: 'POST', corpo: init('2025-03-26'), accept: 'application/json, text/event-stream' },
+    { nome: 'initialize 2024-11-05', metodo: 'POST', corpo: init('2024-11-05'), accept: 'application/json, text/event-stream' },
+    { nome: 'initialize aceitando só JSON', metodo: 'POST', corpo: init('2025-03-26'), accept: 'application/json' },
+    { nome: 'initialize aceitando só SSE', metodo: 'POST', corpo: init('2025-03-26'), accept: 'text/event-stream' },
+    { nome: 'tools/list direto', metodo: 'POST', corpo: lista, accept: 'application/json, text/event-stream' },
+    { nome: 'GET (fluxo SSE)', metodo: 'GET', accept: 'text/event-stream' },
+    { nome: 'initialize sem token (controle)', metodo: 'POST', corpo: init('2025-03-26'), accept: 'application/json, text/event-stream', semToken: true },
+  ]
+  const interessa = ['content-type', 'mcp-session-id', 'www-authenticate', 'x-request-id', 'server', 'retry-after']
+  const testes: TesteMcp[] = []
+  for (const v of variacoes) {
+    const controle = new AbortController()
+    const timer = setTimeout(() => controle.abort(), 10000)
+    try {
+      const res = await fetch(MCP_URL, {
+        method: v.metodo,
+        signal: controle.signal,
+        cache: 'no-store',
+        headers: {
+          accept: v.accept,
+          ...(v.corpo ? { 'content-type': 'application/json' } : {}),
+          ...(v.semToken ? {} : { authorization: `Bearer ${token}` }),
+          ...(v.extra ?? {}),
+        },
+        body: v.corpo ? JSON.stringify(v.corpo) : undefined,
+      })
+      let corpo = ''
+      if (v.metodo === 'GET') {
+        // fluxo SSE pode não terminar: lê só o começo
+        const leitor = res.body?.getReader()
+        const r = leitor ? await Promise.race([leitor.read(), new Promise<{ value?: Uint8Array }>((ok) => setTimeout(() => ok({}), 2000))]) : {}
+        corpo = r.value ? new TextDecoder().decode(r.value) : ''
+        leitor?.cancel().catch(() => {})
+      } else {
+        corpo = await res.text().catch(() => '')
+      }
+      const cabecalhos: Record<string, string> = {}
+      for (const h of interessa) {
+        const valor = res.headers.get(h)
+        if (valor) cabecalhos[h] = valor.slice(0, 200)
+      }
+      testes.push({ nome: v.nome, status: res.status, tipo: res.headers.get('content-type'), cabecalhos, corpo: corpo.replaceAll(token, '[token]').slice(0, 600) })
+    } catch (err) {
+      testes.push({ nome: v.nome, status: null, tipo: null, cabecalhos: {}, corpo: err instanceof Error ? (err.name === 'AbortError' ? 'sem resposta em 10 s' : err.message) : 'erro' })
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+  return { token: { expira_em: t.expira_em ? new Date(t.expira_em).toISOString() : null, tamanho: token.length }, testes }
+}

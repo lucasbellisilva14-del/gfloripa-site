@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react'
 
 type Ferramenta = { nome: string; titulo: string | null; descricao: string | null; somente_leitura: boolean | null; parametros: unknown }
 type Estado = { conectado: boolean; desde: string | null; ferramentas: Ferramenta[]; erro?: string }
+type Teste = { nome: string; status: number | null; tipo: string | null; cabecalhos: Record<string, string>; corpo: string }
+type Diagnostico = { token?: { expira_em: string | null; tamanho: number }; testes?: Teste[]; error?: string }
 
 // Conexão do corretor logado com o MCP da Jetimob. Lista as ferramentas que
 // a Jetimob libera para a conta dele: é a base para os botões de nota,
@@ -12,6 +14,20 @@ export default function JetimobMcp({ resultado, detalhe }: { resultado: string |
   const [estado, setEstado] = useState<Estado | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [aberta, setAberta] = useState<string | null>(null)
+  const [diag, setDiag] = useState<Diagnostico | null>(null)
+  const [diagnosticando, setDiagnosticando] = useState(false)
+
+  async function diagnosticar() {
+    setDiagnosticando(true)
+    try {
+      const res = await fetch('/api/painel/jetimob/mcp/diagnostico', { method: 'POST' })
+      setDiag((await res.json()) as Diagnostico)
+    } catch {
+      setDiag({ error: 'Não consegui rodar o diagnóstico.' })
+    } finally {
+      setDiagnosticando(false)
+    }
+  }
 
   const buscar = useCallback(async (): Promise<Estado> => {
     try {
@@ -72,10 +88,35 @@ export default function JetimobMcp({ resultado, detalhe }: { resultado: string |
             </span>
             <span className="p-row" style={{ gap: 6 }}>
               <button type="button" className="p-btn p-btn-sm" onClick={carregar} disabled={carregando}>Atualizar</button>
+              <button type="button" className="p-btn p-btn-sm" onClick={diagnosticar} disabled={diagnosticando}>{diagnosticando ? 'Diagnosticando...' : 'Diagnosticar'}</button>
               <button type="button" className="p-btn p-btn-sm p-btn-ghost" onClick={desconectar}>Desconectar</button>
             </span>
           </div>
           {estado.erro && <div className="p-alert p-alert-warn">{estado.erro}</div>}
+          {diag && (
+            <div className="p-card" style={{ padding: 12 }} data-teste="jetimob-diagnostico">
+              <div className="p-label" style={{ marginBottom: 6 }}>Diagnóstico da conexão (mande um print para o suporte)</div>
+              {diag.error ? <div className="p-alert p-alert-danger">{diag.error}</div> : (
+                <>
+                  <div className="p-small p-muted" style={{ marginBottom: 6 }}>Token: {diag.token?.tamanho} caracteres, expira {diag.token?.expira_em ?? 'sem data'}</div>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table className="p-table">
+                      <thead><tr><th>Teste</th><th>Status</th><th>Resposta</th></tr></thead>
+                      <tbody>
+                        {(diag.testes ?? []).map((t) => (
+                          <tr key={t.nome}>
+                            <td>{t.nome}</td>
+                            <td><strong style={{ fontWeight: 500 }}>{t.status ?? 'falhou'}</strong></td>
+                            <td><code className="p-small" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{[t.tipo, ...Object.entries(t.cabecalhos).filter(([k]) => k !== 'content-type').map(([k, v]) => `${k}: ${v}`), t.corpo].filter(Boolean).join(' | ')}</code></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           <ul className="p-list" data-teste="jetimob-ferramentas">
             {estado.ferramentas.map((f) => (
               <li key={f.nome}>
