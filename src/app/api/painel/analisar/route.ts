@@ -1,4 +1,5 @@
 import { type NextRequest } from 'next/server'
+import { getDb } from '@/lib/painel/db'
 import { exigirCorretor } from '@/lib/painel/sessao'
 import { iaDisponivel } from '@/lib/painel/analise'
 import { analisarERegistrar } from '@/lib/painel/registrar-analise'
@@ -62,7 +63,14 @@ export async function POST(request: NextRequest) {
   const dataConversa = /^\d{4}-\d{2}-\d{2}$/.test(dataInformada)
     ? dataInformada
     : detectarDataConversa(texto) ?? new Date().toISOString().slice(0, 10)
-  const origem = conteudo.nomes.length ? descreverOrigem(conteudo) : String(form.get('origem') ?? 'colado')
+  const origem = conteudo.nomes.length ? descreverOrigem(conteudo) : String(form.get('origem') ?? 'colado').slice(0, 60)
+  // registro de visita na ficha: o relato vai direto para o cliente certo
+  const clienteId = String(form.get('cliente_id') ?? '').trim() || null
+  if (clienteId) {
+    const db = await getDb()
+    const dono = await db.obterCliente(clienteId)
+    if (!dono || dono.corretor_id !== corretor.id) return Response.json({ error: 'Cliente não encontrado' }, { status: 404 })
+  }
 
   let registro
   try {
@@ -77,6 +85,7 @@ export async function POST(request: NextRequest) {
       tipoCliente,
       origem,
       nomeArquivo,
+      clienteExistenteId: clienteId,
     })
   } catch (err) {
     console.error('Painel: erro na análise:', err)

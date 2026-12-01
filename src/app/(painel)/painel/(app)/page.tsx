@@ -4,7 +4,7 @@ import { getDb } from '@/lib/painel/db'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
 import LembreteAcoes from '@/components/painel/LembreteAcoes'
 import { classificarLembrete, formatarDataCurta, iniciais, tempoRelativo } from '@/lib/painel/formato'
-import { ROTULO_TEMPERATURA, TEMPERATURAS } from '@/lib/painel/tipos'
+import { ROTULO_TEMPERATURA, TEMPERATURAS, type ChatWhatsapp, type Cliente } from '@/lib/painel/tipos'
 
 function isoDiasAtras(dias: number): string {
   const d = new Date()
@@ -12,13 +12,29 @@ function isoDiasAtras(dias: number): string {
   return d.toISOString()
 }
 
+function resumoDoDia(clientes: Cliente[], chats: ChatWhatsapp[]) {
+  const tresDias = isoDiasAtras(3)
+  const quentesParados = clientes
+    .filter((c) => (c.temperatura === 'quente' || c.temperatura === 'muito_quente') && (!c.ultima_interacao || c.ultima_interacao < tresDias))
+    .slice(0, 5)
+  const ontem18 = new Date()
+  ontem18.setDate(ontem18.getDate() - 1)
+  ontem18.setHours(18, 0, 0, 0)
+  const desde = ontem18.toISOString()
+  const novidadesWhats = chats
+    .filter((c) => c.total_mensagens > (c.mensagens_analisadas ?? 0) && c.ultima_mensagem_em && c.ultima_mensagem_em >= desde)
+    .slice(0, 5)
+  return { quentesParados, novidadesWhats }
+}
+
 export default async function DashboardPage() {
   const corretor = (await getCorretorLogado())!
   const db = await getDb()
-  const [clientes, lembretesPendentes, analisesRecentes] = await Promise.all([
+  const [clientes, lembretesPendentes, analisesRecentes, chats] = await Promise.all([
     db.listarClientes(corretor.id),
     db.listarLembretes({ corretor_id: corretor.id, status: 'pendente' }),
     db.listarAnalisesRecentes(corretor.id, 5),
+    db.listarChatsWhatsapp(corretor.id).catch(() => []),
   ])
   const analisesSemana = await db.contarAnalisesDesde(corretor.id, isoDiasAtras(7))
 
@@ -27,6 +43,12 @@ export default async function DashboardPage() {
   const hoje = lembretesPendentes.filter((l) => classificarLembrete(l.data) === 'hoje')
   const proximos = lembretesPendentes.filter((l) => classificarLembrete(l.data) === 'futuro').slice(0, 5)
   const nomeCliente = (id: string | null) => clientes.find((c) => c.id === id)?.nome ?? null
+
+  // Resumo do dia: o que pede ação primeiro. Quente parado = quente ou muito
+  // quente sem interação há mais de 3 dias. WhatsApp = conversas com mensagens
+  // ainda não analisadas que chegaram desde ontem às 18h.
+  const { quentesParados, novidadesWhats } = resumoDoDia(clientes, chats)
+  const temResumo = quentesParados.length > 0 || novidadesWhats.length > 0 || atrasados.length > 0 || hoje.length > 0
 
   const saudacao = (() => {
     const h = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' }).format(new Date()))
@@ -42,6 +64,44 @@ export default async function DashboardPage() {
         </div>
         <Link href="/painel/analisar" className="p-btn p-btn-primary">+ Analisar conversa</Link>
       </div>
+
+      {temResumo && (
+        <section className="p-card" style={{ marginBottom: 18 }} data-teste="resumo-do-dia">
+          <div className="p-card-head"><h2>Comece por aqui</h2><span className="p-small p-muted">o que pede ação hoje</span></div>
+          <div className="p-grid p-grid-3" style={{ alignItems: 'start' }}>
+            <div>
+              <div className="p-label" style={{ marginBottom: 6 }}>Quentes sem contato há 3 dias</div>
+              {quentesParados.length === 0 ? <p className="p-small p-muted" style={{ margin: 0 }}>Nenhum. Carteira em dia.</p> : (
+                <ul className="p-bullets" style={{ margin: 0 }}>
+                  {quentesParados.map((c) => (
+                    <li key={c.id}><Link href={`/painel/clientes/${c.id}`}>{c.nome}</Link> <span className="p-small p-muted">({tempoRelativo(c.ultima_interacao)})</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <div className="p-label" style={{ marginBottom: 6 }}>Lembretes</div>
+              {atrasados.length + hoje.length === 0 ? <p className="p-small p-muted" style={{ margin: 0 }}>Nada para hoje.</p> : (
+                <ul className="p-bullets" style={{ margin: 0 }}>
+                  {[...atrasados, ...hoje].slice(0, 5).map((l) => (
+                    <li key={l.id}>{l.titulo} <span className="p-small" style={{ color: classificarLembrete(l.data) === 'atrasado' ? 'var(--p-danger)' : undefined }}>({formatarDataCurta(l.data)})</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <div className="p-label" style={{ marginBottom: 6 }}>WhatsApp desde ontem</div>
+              {novidadesWhats.length === 0 ? <p className="p-small p-muted" style={{ margin: 0 }}>Sem conversas novas para analisar.</p> : (
+                <ul className="p-bullets" style={{ margin: 0 }}>
+                  {novidadesWhats.map((c) => (
+                    <li key={c.id}><Link href="/painel/whatsapp">{c.nome || c.telefone || 'Sem nome'}</Link> <span className="p-small p-muted">({c.total_mensagens - (c.mensagens_analisadas ?? 0)} nova{c.total_mensagens - (c.mensagens_analisadas ?? 0) > 1 ? 's' : ''})</span></li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="p-grid p-grid-4" style={{ marginBottom: 18 }}>
         <div className="p-card p-stat">

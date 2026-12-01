@@ -9,8 +9,9 @@ import type { SaudePonte } from '@/lib/painel/whatsapp-ponte'
 import { ROTULO_SITUACAO, situacaoWhatsapp, type Situacao } from '@/lib/painel/whatsapp-situacao'
 import { formatarData, formatarDataCurta, iniciais } from '@/lib/painel/formato'
 import AnaliseResultadoView from './AnaliseResultadoView'
+import CopiarBotao from './CopiarBotao'
 
-type ResumoCliente = { nome: string; temperatura: string | null; nota: number | null; estagio: string | null }
+type ResumoCliente = { nome: string; temperatura: string | null; nota: number | null; estagio: string | null; proxima?: string | null }
 
 type Props = {
   estadoInicial: EstadoWhatsapp | null
@@ -468,6 +469,16 @@ export default function WhatsappPainel(p: Props) {
                       <button type="button" className="p-btn p-btn-sm p-btn-ghost" onClick={() => arquivar(c)}>Arquivar</button>
                     </div>
                   </div>
+
+                  {cli?.proxima && (
+                    <div className="p-row" style={{ gap: 8, alignItems: 'flex-start', paddingLeft: 46 }} data-teste="proxima-mensagem">
+                      <span className="p-small" style={{ flex: 1, minWidth: 0 }}>
+                        <span className="p-muted">Próxima mensagem sugerida: </span>
+                        {cli.proxima}
+                      </span>
+                      <CopiarBotao texto={cli.proxima} rotulo="Copiar" className="p-btn-sm" />
+                    </div>
+                  )}
 
                   {estaAberto && (
                     <div>

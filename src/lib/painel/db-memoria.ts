@@ -180,6 +180,21 @@ export async function criarDbMemoria(): Promise<PainelDb> {
     async obterConversa(id) {
       return estado.conversas.find((c) => c.id === id) ?? null
     },
+    async mesclarClientes(origemId, destinoId, patchDestino) {
+      const destino = estado.clientes.find((c) => c.id === destinoId)
+      if (!destino || !estado.clientes.some((c) => c.id === origemId)) return null
+      for (const c of estado.conversas) if (c.cliente_id === origemId) c.cliente_id = destinoId
+      for (const a of estado.analises) if (a.cliente_id === origemId) a.cliente_id = destinoId
+      for (const l of estado.lembretes) if (l.cliente_id === origemId) l.cliente_id = destinoId
+      for (const ch of estado.whatsapp_chats ?? []) if (ch.cliente_id === origemId) ch.cliente_id = destinoId
+      const jaTem = new Set(estado.imoveis_interesse.filter((i) => i.cliente_id === destinoId).map((i) => i.codigo_imovel))
+      estado.imoveis_interesse = estado.imoveis_interesse.filter((i) => !(i.cliente_id === origemId && jaTem.has(i.codigo_imovel)))
+      for (const i of estado.imoveis_interesse) if (i.cliente_id === origemId) i.cliente_id = destinoId
+      estado.clientes = estado.clientes.filter((c) => c.id !== origemId)
+      Object.assign(destino, patchDestino, { atualizado_em: agoraIso() })
+      await persistir()
+      return destino
+    },
     async listarConversasDoCliente(clienteId) {
       return estado.conversas
         .filter((c) => c.cliente_id === clienteId)
