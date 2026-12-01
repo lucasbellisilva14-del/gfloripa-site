@@ -1,6 +1,7 @@
 import WhatsappPainel from '@/components/painel/WhatsappPainel'
 import { getCorretorLogado } from '@/lib/painel/sessao'
 import { getDb } from '@/lib/painel/db'
+import { resumirChats } from '@/lib/painel/whatsapp-resumo'
 import { ponteDoCorretor } from '@/lib/painel/whatsapp-token'
 import { envioJetimobHabilitado } from '@/lib/painel/jetimob-escrita'
 
@@ -13,12 +14,7 @@ export default async function WhatsappPage() {
     db.listarChatsWhatsapp(corretor.id),
     db.listarClientes(corretor.id),
   ])
-  const porId = new Map(clientes.map((c) => [c.id, c]))
-  const resumo: Record<string, { nome: string; temperatura: string | null; nota: number | null; estagio: string | null }> = {}
-  for (const ch of chats) {
-    const c = ch.cliente_id ? porId.get(ch.cliente_id) : undefined
-    if (c) resumo[ch.id] = { nome: c.nome, temperatura: c.temperatura, nota: c.nota_temperatura, estagio: c.estagio }
-  }
+  const resumo = await resumirChats(db, corretor.id, chats, clientes)
   return (
     <>
       <div className="p-head">

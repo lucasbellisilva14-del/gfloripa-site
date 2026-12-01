@@ -157,6 +157,22 @@ export function criarDbSupabase(): PainelDb {
       })
       return linhas[0]
     },
+    async mesclarClientes(origemId, destinoId, patchDestino) {
+      const destinoExiste = await rest<{ id: string }[]>('clientes', { query: `select=id&id=eq.${q(destinoId)}&limit=1` })
+      if (!destinoExiste.length) return null
+      const mover = JSON.stringify({ cliente_id: destinoId })
+      for (const tabela of ['conversas', 'analises', 'lembretes', 'whatsapp_chats']) {
+        await rest(tabela, { method: 'PATCH', query: `cliente_id=eq.${q(origemId)}`, retorno: false, body: mover })
+      }
+      // imóveis de interesse têm unicidade (cliente, código): apaga os repetidos antes de mover
+      const doDestino = await rest<{ codigo_imovel: string }[]>('imoveis_interesse', { query: `select=codigo_imovel&cliente_id=eq.${q(destinoId)}` })
+      for (const { codigo_imovel } of doDestino) {
+        await rest('imoveis_interesse', { method: 'DELETE', query: `cliente_id=eq.${q(origemId)}&codigo_imovel=eq.${q(codigo_imovel)}`, retorno: false })
+      }
+      await rest('imoveis_interesse', { method: 'PATCH', query: `cliente_id=eq.${q(origemId)}`, retorno: false, body: mover })
+      await rest('clientes', { method: 'DELETE', query: `id=eq.${q(origemId)}`, retorno: false })
+      return this.atualizarCliente(destinoId, patchDestino)
+    },
     async atualizarCliente(id, patch) {
       const corpo: Linha = { ...patch, atualizado_em: new Date().toISOString() }
       if ('telefone' in patch) corpo.telefone_normalizado = normalizarTelefone(patch.telefone)

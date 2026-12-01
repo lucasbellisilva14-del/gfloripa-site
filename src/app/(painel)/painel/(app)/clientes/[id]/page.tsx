@@ -8,6 +8,9 @@ import LembreteAcoes from '@/components/painel/LembreteAcoes'
 import NovoLembreteForm from '@/components/painel/NovoLembreteForm'
 import CopiarBotao from '@/components/painel/CopiarBotao'
 import ClienteEditar from '@/components/painel/ClienteEditar'
+import RegistrarVisita from '@/components/painel/RegistrarVisita'
+import JuntarFichas from '@/components/painel/JuntarFichas'
+import { fichasRepetidas } from '@/lib/painel/fichas'
 import { classificarLembrete, formatarData, formatarDataCurta, iniciais } from '@/lib/painel/formato'
 import { ROTULO_TEMPERATURA } from '@/lib/painel/tipos'
 import { formatPrice } from '@/lib/jetimob'
@@ -30,6 +33,13 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
     somenteLeitura ? db.obterCorretor(cliente.corretor_id).catch(() => null) : Promise.resolve(null),
   ])
   const imoveis = await imoveisPorCodigos(interesses.map((i) => i.codigo_imovel))
+  // outras fichas do mesmo corretor, com as que parecem a mesma pessoa primeiro
+  const daCarteira = somenteLeitura ? [] : await db.listarClientes(cliente.corretor_id)
+  const repetidas = new Set(fichasRepetidas(daCarteira).filter((g) => g.some((c) => c.id === id)).flat().map((c) => c.id))
+  const opcoesJuntar = daCarteira
+    .filter((c) => c.id !== id)
+    .map((c) => ({ id: c.id, nome: c.nome, telefone: c.telefone, sugerida: repetidas.has(c.id) }))
+    .sort((a, b) => Number(b.sugerida) - Number(a.sugerida) || a.nome.localeCompare(b.nome, 'pt-BR'))
   const ultima = analises[0]?.resultado ?? null
   const evolucao = [...analises].reverse()
 
@@ -60,9 +70,13 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
           Ficha de <strong>{dono?.nome ?? `corretor #${cliente.corretor_id}`}</strong>. Somente visualização: quem edita, cria lembretes e analisa é o corretor responsável.
         </div>
       ) : (
-        <div style={{ marginBottom: 16 }}>
-          <ClienteEditar cliente={cliente} />
-        </div>
+        <>
+          <JuntarFichas clienteId={id} opcoes={opcoesJuntar} />
+          <div className="p-row" style={{ marginBottom: 16, gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            <ClienteEditar cliente={cliente} />
+            <RegistrarVisita clienteId={id} clienteNome={cliente.nome} />
+          </div>
+        </>
       )}
 
       <div className="p-grid p-grid-2" style={{ alignItems: 'start' }}>

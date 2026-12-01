@@ -1,6 +1,7 @@
 import { type NextRequest } from 'next/server'
 import { exigirCorretor } from '@/lib/painel/sessao'
 import { getDb } from '@/lib/painel/db'
+import { resumirChats } from '@/lib/painel/whatsapp-resumo'
 
 // Lista as conversas capturadas (a tela recarrega sozinha enquanto espera o
 // pareamento) e permite arquivar uma conversa que não interessa.
@@ -14,13 +15,8 @@ export async function GET(request: NextRequest) {
     db.obterEstadoWhatsapp(auth.corretor.id),
     db.listarClientes(auth.corretor.id),
   ])
-  // resumo do cliente vinculado, para a lista mostrar temperatura sem outra ida ao banco
-  const porId = new Map(clientes.map((c) => [c.id, c]))
-  const resumo: Record<string, { nome: string; temperatura: string | null; nota: number | null; estagio: string | null }> = {}
-  for (const ch of chats) {
-    const c = ch.cliente_id ? porId.get(ch.cliente_id) : undefined
-    if (c) resumo[ch.id] = { nome: c.nome, temperatura: c.temperatura, nota: c.nota_temperatura, estagio: c.estagio }
-  }
+  // resumo do cliente vinculado: temperatura e próxima mensagem sugerida
+  const resumo = await resumirChats(db, auth.corretor.id, chats, clientes)
   return Response.json({ chats, estado, clientes: resumo })
 }
 

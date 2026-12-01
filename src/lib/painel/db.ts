@@ -117,6 +117,10 @@ export interface PainelDb {
   buscarClientePorNome(nome: string, corretorId: number): Promise<Cliente | null>
   criarCliente(input: NovoCliente): Promise<Cliente>
   atualizarCliente(id: string, patch: PatchCliente): Promise<Cliente | null>
+  // Junta a ficha origem na destino: conversas, análises, lembretes, imóveis
+  // de interesse e conversas do WhatsApp passam para a destino, que herda o
+  // que faltava (ver fichas.ts); a origem é apagada.
+  mesclarClientes(origemId: string, destinoId: string, patchDestino: PatchCliente): Promise<Cliente | null>
 
   criarConversa(input: NovaConversa): Promise<Conversa>
   obterConversa(id: string): Promise<Conversa | null>
