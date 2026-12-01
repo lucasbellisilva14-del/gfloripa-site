@@ -15,6 +15,9 @@ export type Estagio =
   | 'fechamento'
   | 'perdido'
 
+// Início do texto que substitui uma conversa apagada pela limpeza automática.
+export const MARCA_TEXTO_APAGADO = '[Texto apagado'
+
 export const TEMPERATURAS: Temperatura[] = ['frio', 'morno', 'quente', 'muito_quente']
 export const ESTAGIOS: Estagio[] = [
   'primeiro_contato',

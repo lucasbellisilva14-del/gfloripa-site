@@ -8,6 +8,7 @@ import path from 'node:path'
 import type { PainelDb, PatchEstadoWhatsapp } from './db'
 import { LIMITE_LISTA_CHATS, agoraIso, novoId, normalizarTelefone, ordenarClientes } from './db'
 import type { Analise, ChatWhatsapp, Cliente, Conversa, Corretor, EstadoWhatsapp, ImovelInteresse, Lembrete, MensagemWhatsapp } from './tipos'
+import { MARCA_TEXTO_APAGADO } from './tipos'
 import { corretoresDemo, dadosDemo } from './demo'
 
 type CorretorLinha = Corretor & { senha_hash: string | null; whatsapp_token?: string | null }
@@ -194,6 +195,21 @@ export async function criarDbMemoria(): Promise<PainelDb> {
       Object.assign(destino, patchDestino, { atualizado_em: agoraIso() })
       await persistir()
       return destino
+    },
+    async limparDadosAntigos(antesIso, marcador) {
+      let conversas = 0
+      for (const c of estado.conversas) {
+        if (c.criado_em < antesIso && !c.texto.startsWith(MARCA_TEXTO_APAGADO)) {
+          c.texto = marcador
+          conversas++
+        }
+      }
+      const todas = estado.whatsapp_mensagens ?? []
+      const ficam = todas.filter((m) => m.data >= antesIso)
+      estado.whatsapp_mensagens = ficam
+      const mensagens = todas.length - ficam.length
+      if (conversas || mensagens) await persistir()
+      return { conversas, mensagens }
     },
     async listarConversasDoCliente(clienteId) {
       return estado.conversas
