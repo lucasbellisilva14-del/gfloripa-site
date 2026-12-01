@@ -70,3 +70,20 @@ https://ajuda.rdstation.com/s/article/Integrar-Jetimob-ao-RD-Station-Marketing.
 - O POST de leads com telefone já cadastrado atualiza o contato existente
   ou cria duplicado? Respeita `responsible` quando a roleta está ativa?
 - Prazo e escopo do MCP oficial.
+
+## MCP oficial (dezembro de 2026)
+
+A Jetimob publicou um servidor MCP em `https://mcp.jetimob.com/mcp` (plano
+Scale ou superior, segundo a página de planos). Verificado em 01/12/2026:
+
+- Autenticação por OAuth 2.1 com cadastro dinâmico de cliente e PKCE
+  (`/.well-known/oauth-authorization-server`: `authorize`, `token`,
+  `register`; cliente público, sem segredo; `authorization_code` e
+  `refresh_token`). Sem token o MCP responde 401.
+- Cada corretor conecta o próprio login em Configurações, "Jetimob (CRM)".
+  O token fica em `painel_config` (chave `jetimob_mcp_token:<id>`), com
+  renovação automática. Código em `src/lib/painel/jetimob-mcp.ts` e rotas em
+  `src/app/api/painel/jetimob/mcp/`.
+- As ferramentas (consulta e escrita) só aparecem depois de conectar. A tela
+  de Configurações lista todas, com os parâmetros de cada uma; é dessa lista
+  que saem os botões de nota, tarefa e etapa do funil.
