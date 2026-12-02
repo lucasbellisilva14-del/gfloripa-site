@@ -8,6 +8,7 @@ export function paraVitrine(p: Property): Property {
     exclusividade: p.exclusividade,
     titulo_anuncio: p.titulo_anuncio,
     contrato: p.contrato,
+    status: p.status,
     tipo: p.tipo,
     subtipo: p.subtipo,
     dormitorios: p.dormitorios,

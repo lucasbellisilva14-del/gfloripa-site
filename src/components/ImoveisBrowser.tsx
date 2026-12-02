@@ -36,14 +36,19 @@ function aplicar(all: Property[], f: Filtros): Property[] {
   }
 
   if (f.contrato) {
-    const map: Record<string, string[]> = {
-      compra: ['compra', 'venda'],
-      aluguel: ['loca', 'aluguel'],
-      temporada: ['temporada'],
-      lancamento: ['lançamento', 'lancamento'],
+    if (f.contrato === 'lancamento') {
+      // Na Jetimob o contrato é só Compra/Locação/Temporada; lançamento vem
+      // do status do imóvel (na planta ou em construção)
+      lista = lista.filter((p) => ['na planta', 'em construção'].includes((p.status ?? '').toLowerCase()))
+    } else {
+      const map: Record<string, string[]> = {
+        compra: ['compra', 'venda'],
+        aluguel: ['loca', 'aluguel'],
+        temporada: ['temporada'],
+      }
+      const kws = map[f.contrato] ?? []
+      lista = lista.filter((p) => kws.some((k) => p.contrato?.toLowerCase().includes(k)))
     }
-    const kws = map[f.contrato] ?? []
-    lista = lista.filter((p) => kws.some((k) => p.contrato?.toLowerCase().includes(k)))
     // Tolerância a cadastro incompleto no painel: um imóvel só entra em
     // Alugar se tiver valor de locação cadastrado (idem para Temporada)
     if (f.contrato === 'aluguel') lista = lista.filter((p) => (p.valor_locacao ?? 0) > 0)
