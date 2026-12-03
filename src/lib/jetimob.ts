@@ -53,6 +53,8 @@ export type Property = {
   status: string
   id_corretor: number | null
   exclusividade?: boolean | null
+  // calculado no servidor da listagem: unidade de lançamento ou na planta
+  lancamento?: boolean
   id_condominio?: number | null
   condominio_nome?: string | null
   data_cadastro?: string | null

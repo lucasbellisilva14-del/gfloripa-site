@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Header from '@/components/Header'
 import Footer from '@/components/Footer'
 import ImoveisBrowser from '@/components/ImoveisBrowser'
-import { getAllProperties, type Property } from '@/lib/jetimob'
+import { getAllProperties, getEmpreendimentos, getUnidadesDoEmpreendimento, type Property } from '@/lib/jetimob'
 import { paraVitrine } from '@/lib/vitrine'
 
 export const metadata: Metadata = {
@@ -22,7 +22,20 @@ export default async function ImoveisPage({
   let todos: Property[] = []
   let error = false
   try {
-    todos = (await getAllProperties()).map(paraVitrine)
+    const brutos = await getAllProperties()
+    // Lançamento = unidade de um empreendimento da vitrine de lançamentos ou
+    // imóvel na planta. "Em construção" sozinho não basta: muitos são obras
+    // avulsas (ex. comercial de um proprietário), não lançamentos.
+    const lancamentos = new Set<string>()
+    for (const p of brutos) if ((p.status ?? '').toLowerCase() === 'na planta') lancamentos.add(p.codigo)
+    try {
+      const emps = await getEmpreendimentos()
+      const unidades = await Promise.all(emps.map((c) => getUnidadesDoEmpreendimento(c).catch(() => [])))
+      for (const lista of unidades) for (const u of lista) lancamentos.add(u.codigo)
+    } catch {
+      // sem a lista de empreendimentos, fica só o "na planta"
+    }
+    todos = brutos.map((p) => ({ ...paraVitrine(p), lancamento: lancamentos.has(p.codigo) }))
   } catch {
     error = true
   }

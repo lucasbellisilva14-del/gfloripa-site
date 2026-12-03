@@ -37,9 +37,9 @@ function aplicar(all: Property[], f: Filtros): Property[] {
 
   if (f.contrato) {
     if (f.contrato === 'lancamento') {
-      // Na Jetimob o contrato é só Compra/Locação/Temporada; lançamento vem
-      // do status do imóvel (na planta ou em construção)
-      lista = lista.filter((p) => ['na planta', 'em construção'].includes((p.status ?? '').toLowerCase()))
+      // Na Jetimob o contrato é só Compra/Locação/Temporada; a marca
+      // lancamento é calculada no servidor (empreendimentos + na planta)
+      lista = lista.filter((p) => p.lancamento)
     } else {
       const map: Record<string, string[]> = {
         compra: ['compra', 'venda'],
