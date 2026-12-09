@@ -36,8 +36,13 @@ Objetivo: autoridade da marca e tráfego pago no Google Ads.
   nagamboa_lead_submit_success, que dispara a conversão "Formulário enviado"
   (Ads 18509417111, rótulo NFcrCJWq6b4dEJeV_flE). Outros eventos:
   captacao_enviada, alerta_criado, whatsapp_aberto, imovel_compartilhado,
-  favorito_adicionado, simulador_lais. GA4 e pixels se configuram no GTM, não
+  favorito_adicionado, simulador_lais. GA4 se configura no GTM, não
   no código; nunca reintroduzir gtag direto (contaria em dobro).
+- Pixel da Meta 894762695348374 instalado DIRETO no código (layout.tsx), por
+  pedido do dono; não adicionar também no GTM (contaria em dobro). Eventos:
+  PageView automático, Lead (formulário e Laís, com content_ids do imóvel;
+  captação de proprietário com content_category captacao_proprietario),
+  Contact (WhatsApp), Subscribe (alerta), AddToWishlist (favorito).
 - Empreendimentos: condomínios da Jetimob; unidades casadas por vínculo do
   painel + heurística por nome/bairro. Carro-chefe fixado: Loteamento Mares de
   Garopaba (id_condominio 386780).
