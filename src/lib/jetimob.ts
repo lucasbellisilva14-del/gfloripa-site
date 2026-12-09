@@ -193,10 +193,12 @@ export async function getActivePropertyIds(): Promise<string[]> {
   return res.json()
 }
 
-export async function getProperty(code: string): Promise<Property | null> {
+// `revalidate`: segundos de cache da resposta. A página do imóvel usa 600
+// (mesmo prazo do cache da página); chat, lead e painel seguem com 60.
+export async function getProperty(code: string, revalidate = 60): Promise<Property | null> {
   // v=6 traz campos ausentes na versão antiga (terreno_total, medida_terreno_total)
   // e embrulha o imóvel em { data: {...} }
-  const res = await fetch(buildUrl(`/imoveis/codigo/${code}?v=6`), { next: { revalidate: 60 } })
+  const res = await fetch(buildUrl(`/imoveis/codigo/${code}?v=6`), { next: { revalidate } })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`Jetimob API error: ${res.status}`)
   const body = await res.json()

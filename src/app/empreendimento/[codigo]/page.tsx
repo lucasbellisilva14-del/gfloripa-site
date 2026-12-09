@@ -9,6 +9,12 @@ import { getCondominioByCodigo, getUnidadesDoEmpreendimento, type Condominio, ty
 
 const SITE_URL = 'https://www.nagamboaimoveis.com.br'
 
+// Cache da página (ISR) por até 10 min, igual à página do imóvel.
+export const revalidate = 600
+export async function generateStaticParams() {
+  return []
+}
+
 function statusLabel(c: Condominio): string {
   if (c.situacao === 'Na planta') return 'Na planta'
   if (c.situacao === 'Em construção') return 'Em construção'
@@ -24,7 +30,7 @@ function entregaLabel(c: Condominio): string | null {
 
 export async function generateMetadata({ params }: { params: Promise<{ codigo: string }> }): Promise<Metadata> {
   const { codigo } = await params
-  const c = await getCondominioByCodigo(codigo).catch(() => null)
+  const c = await getCondominioByCodigo(codigo)
   if (!c) {
     return { title: 'Empreendimento não disponível | Nagamboa Imóveis', robots: { index: false, follow: false } }
   }
@@ -45,7 +51,7 @@ export async function generateMetadata({ params }: { params: Promise<{ codigo: s
 
 export default async function EmpreendimentoPage({ params }: { params: Promise<{ codigo: string }> }) {
   const { codigo } = await params
-  const condominio = await getCondominioByCodigo(codigo).catch(() => null)
+  const condominio = await getCondominioByCodigo(codigo)
 
   if (!condominio) {
     return (

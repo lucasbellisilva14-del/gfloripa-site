@@ -14,6 +14,19 @@ import SimuladorFinanciamento from '@/components/SimuladorFinanciamento'
 
 const SITE_URL = 'https://www.nagamboaimoveis.com.br'
 
+// Cache da página (ISR): cada imóvel é gerado na primeira visita e servido
+// pela CDN por até 10 min, sem rodar função a cada acesso (robôs inclusive).
+// Mesmo prazo do cache da carteira em lib/jetimob.ts. Erro da Jetimob não é
+// mais engolido: assim a Vercel mantém a última versão boa em vez de guardar
+// "imóvel não disponível" (com noindex) por 10 min. Código inexistente (404)
+// continua mostrando a página de indisponível.
+const CACHE_SEGUNDOS = 600
+export const revalidate = 600
+// Lista vazia: nada é gerado no build; cada código vira página na 1ª visita.
+export async function generateStaticParams() {
+  return []
+}
+
 function getContrato(contrato: string): string {
   if (!contrato) return ''
   const c = contrato.toLowerCase()
@@ -72,7 +85,7 @@ export async function generateMetadata({
   params: Promise<{ codigo: string }>
 }): Promise<Metadata> {
   const { codigo } = await params
-  const property = await getProperty(codigo).catch(() => null)
+  const property = await getProperty(codigo, CACHE_SEGUNDOS)
 
   if (!property) {
     return {
@@ -162,7 +175,7 @@ export default async function ImovelPage({
   params: Promise<{ codigo: string }>
 }) {
   const { codigo } = await params
-  const property = await getProperty(codigo).catch(() => null)
+  const property = await getProperty(codigo, CACHE_SEGUNDOS)
   const corretor = property ? await getCorretorById(property.id_corretor).catch(() => null) : null
 
   // Imóveis relacionados: mesma cidade, priorizando mesmo bairro e tipo,
