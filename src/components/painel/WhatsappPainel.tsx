@@ -92,8 +92,17 @@ export default function WhatsappPainel(p: Props) {
   }, [])
 
   const leitura = useMemo(
-    () => situacaoWhatsapp({ estado, saude, pontePronta: p.pontePronta, agoraMs: agora, origemPainel: origem, urlDireta: p.urlDireta }),
-    [estado, saude, p.pontePronta, agora, origem, p.urlDireta]
+    () =>
+      situacaoWhatsapp({
+        estado,
+        saude,
+        pontePronta: p.pontePronta,
+        agoraMs: agora,
+        origemPainel: origem,
+        urlDireta: p.urlDireta,
+        ultimaMensagemEm: chats.reduce<string | null>((m, c) => (c.ultima_mensagem_em && (!m || c.ultima_mensagem_em > m) ? c.ultima_mensagem_em : m), null),
+      }),
+    [estado, saude, p.pontePronta, agora, origem, p.urlDireta, chats]
   )
   const { situacao, verificacoes, servicoVivo, mostrarQr, desatualizado } = leitura
 

@@ -6,6 +6,8 @@ import { getDb } from '@/lib/painel/db'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
 import LembreteAcoes from '@/components/painel/LembreteAcoes'
 import CarteiraJetimob from '@/components/painel/CarteiraJetimob'
+import { whatsappMudo } from '@/lib/painel/whatsapp-situacao'
+import type { EstadoWhatsapp } from '@/lib/painel/tipos'
 import { classificarLembrete, formatarDataCurta, iniciais, tempoRelativo } from '@/lib/painel/formato'
 import { ROTULO_TEMPERATURA, TEMPERATURAS, type ChatWhatsapp, type Cliente } from '@/lib/painel/tipos'
 
@@ -13,6 +15,14 @@ function isoDiasAtras(dias: number): string {
   const d = new Date()
   d.setDate(d.getDate() - dias)
   return d.toISOString()
+}
+
+// WhatsApp pareado mas sem entregar nada há mais de um dia (sessão
+// dessincronizada): merece aviso na tela inicial, não só na do WhatsApp.
+function whatsappParou(estado: EstadoWhatsapp | null, chats: ChatWhatsapp[]): boolean {
+  if (!estado || estado.status !== 'conectado') return false
+  const ultimaMensagem = chats.reduce<string | null>((m, c) => (c.ultima_mensagem_em && (!m || c.ultima_mensagem_em > m) ? c.ultima_mensagem_em : m), null)
+  return whatsappMudo({ conectadoDesde: estado.diagnostico?.desde ?? null, ultimaVista: estado.diagnostico?.ultima_vista_em, ultimaMensagem, agoraMs: Date.now() })
 }
 
 function resumoDoDia(clientes: Cliente[], chats: ChatWhatsapp[]) {
@@ -41,6 +51,8 @@ export default async function DashboardPage() {
     db.listarAnalisesRecentes(corretor.id, 5),
     db.listarChatsWhatsapp(corretor.id).catch(() => []),
   ])
+  const estadoWhats = await db.obterEstadoWhatsapp(corretor.id).catch(() => null)
+  const whatsMudo = whatsappParou(estadoWhats, chats)
   const analisesSemana = await db.contarAnalisesDesde(corretor.id, isoDiasAtras(7))
 
   const porTemperatura = Object.fromEntries(TEMPERATURAS.map((t) => [t, clientes.filter((c) => c.temperatura === t).length]))
@@ -69,6 +81,12 @@ export default async function DashboardPage() {
         </div>
         <Link href="/painel/analisar" className="p-btn p-btn-primary">+ Analisar conversa</Link>
       </div>
+
+      {whatsMudo && (
+        <div className="p-alert p-alert-danger" style={{ marginBottom: 18 }} data-teste="whatsapp-mudo">
+          O WhatsApp aparece conectado, mas não chega mensagem nova há mais de um dia. Abra a tela do <Link href="/painel/whatsapp">WhatsApp</Link> e use &quot;Parear de novo&quot;: as conversas dos últimos dias voltam com o pareamento.
+        </div>
+      )}
 
       {temResumo && (
         <section className="p-card" style={{ marginBottom: 18 }} data-teste="resumo-do-dia">

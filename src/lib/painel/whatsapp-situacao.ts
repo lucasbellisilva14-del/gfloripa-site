@@ -47,6 +47,27 @@ export type Entrada = {
   agoraMs: number // 0 = ainda sem relógio (servidor e primeira renderização)
   origemPainel: string | null // origem desta página, para conferir o PAINEL_URL do serviço
   urlDireta?: string | null // WHATSAPP_PONTE_URL, só para aparecer na explicação
+  // mensagem mais recente guardada no painel (de qualquer conversa): prova,
+  // independente do serviço, de que o WhatsApp está entregando
+  ultimaMensagemEm?: string | null
+}
+
+// Conectado e mudo por mais que isso: o WhatsApp parou de entregar (sessão
+// dessincronizada). Aconteceu de 30/11 a 10/12/2026 com a tela dizendo "ok".
+export const LIMITE_SILENCIO_MS = 24 * 60 * 60 * 1000
+
+// Mais recente entre o que o serviço viu e o que o painel guardou.
+export function ultimaAtividade(ultimaVista: string | null | undefined, ultimaMensagem: string | null | undefined): number | null {
+  const ms = [ultimaVista, ultimaMensagem].map((v) => (v ? Date.parse(v) : NaN)).filter(Number.isFinite)
+  return ms.length ? Math.max(...ms) : null
+}
+
+// true quando está pareado há mais de um dia e nada chega há mais de um dia.
+export function whatsappMudo(e: { conectadoDesde: string | null; ultimaVista?: string | null; ultimaMensagem?: string | null; agoraMs: number }): boolean {
+  if (!e.agoraMs) return false
+  const ultima = ultimaAtividade(e.ultimaVista, e.ultimaMensagem)
+  if (ultima === null) return false
+  return e.agoraMs - ultima > LIMITE_SILENCIO_MS
 }
 
 export type Leitura = {
@@ -96,6 +117,9 @@ export function situacaoWhatsapp(e: Entrada): Leitura {
   const mostrarQr = situacao === 'aguardando_qr' && Boolean(e.estado?.qr)
   const apontaParaCa = d?.painel_url && e.origemPainel ? normalizar(d.painel_url) === normalizar(e.origemPainel) : null
   const conectadoHaMs = pareado && d?.desde && !relogioDesconhecido ? e.agoraMs - Date.parse(d.desde) : 0
+  const ultima = ultimaAtividade(d?.ultima_vista_em, e.ultimaMensagemEm)
+  const mudo = pareado && !relogioDesconhecido && whatsappMudo({ conectadoDesde: d?.desde ?? null, ultimaVista: d?.ultima_vista_em, ultimaMensagem: e.ultimaMensagemEm, agoraMs: e.agoraMs })
+  const ultimaRecente = Boolean(e.ultimaMensagemEm) && !relogioDesconhecido && !mudo
 
   const verificacoes: Verificacao[] = [
     {
@@ -161,14 +185,18 @@ export function situacaoWhatsapp(e: Entrada): Leitura {
     {
       chave: 'vendo',
       rotulo: 'Vendo mensagens',
-      ok: !pareado ? null : d && d.vistas > 0 ? true : conectadoHaMs > 2 * 60_000 ? false : null,
-      detalhe: !d
-        ? 'Sem diagnóstico ainda.'
-        : d.vistas > 0
-          ? `${d.vistas} recebida(s) da biblioteca, ${d.aceitas} aceita(s)${d.ultima_vista_em ? `, última às ${horaCurta(d.ultima_vista_em)}` : ''}.`
-          : pareado
-            ? 'Nenhuma mensagem chegou ao serviço desde que ele subiu. Mande um teste pelo celular.'
-            : 'Depende do pareamento.',
+      ok: !pareado ? null : mudo ? false : d && (d.nao_decifradas ?? 0) >= 5 && d.aceitas === 0 ? false : d && d.vistas > 0 ? true : ultimaRecente ? true : conectadoHaMs > 2 * 60_000 ? false : null,
+      detalhe: mudo
+        ? `Conectado, mas nenhuma mensagem chega há ${minutos(e.agoraMs - ultima!)} (última em ${horaCurta(new Date(ultima!).toISOString())}). O WhatsApp parou de entregar para este aparelho: use "Parear de novo" e leia o QR. As conversas dos últimos dias voltam com o pareamento.`
+        : !d
+          ? 'Sem diagnóstico ainda.'
+          : d.vistas > 0
+            ? `${d.vistas} recebida(s) da biblioteca, ${d.aceitas} aceita(s)${d.ultima_vista_em ? `, última às ${horaCurta(d.ultima_vista_em)}` : ''}.${d.historico ? ` ${d.historico} recuperada(s) do histórico ao parear.` : ''}${d.nao_decifradas ? ` ${d.nao_decifradas} chegaram ilegíveis: se crescer, pareie de novo.` : ''}`
+            : ultimaRecente
+              ? `Nada novo desde que o serviço subiu; a última mensagem no painel é de ${horaCurta(e.ultimaMensagemEm!)}.`
+              : pareado
+                ? 'Nenhuma mensagem chegou ao serviço desde que ele subiu. Mande um teste pelo celular.'
+                : 'Depende do pareamento.',
     },
     {
       chave: 'entregando',
@@ -197,7 +225,8 @@ function minutos(ms: number): string {
   if (m === 1) return '1 minuto'
   if (m < 120) return `${m} minutos`
   const h = Math.round(m / 60)
-  return `${h} horas`
+  if (h < 48) return `${h} horas`
+  return `${Math.round(h / 24)} dias`
 }
 
 function horaCurta(iso: string): string {

@@ -63,5 +63,8 @@ function normalizarDiagnostico(d: Partial<DiagnosticoWhatsapp> | null): Diagnost
     ultimo_erro: textoOuNulo(d.ultimo_erro, 300),
     painel_url: textoOuNulo(d.painel_url, 200),
     sessao_persistente: typeof d.sessao_persistente === 'boolean' ? d.sessao_persistente : null,
+    historico: inteiro(d.historico),
+    nao_decifradas: inteiro(d.nao_decifradas),
+    reconexoes_silencio: inteiro(d.reconexoes_silencio),
   }
 }

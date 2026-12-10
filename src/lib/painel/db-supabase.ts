@@ -395,11 +395,12 @@ export function criarDbSupabase(): PainelDb {
           method: 'PATCH',
           query: `id=eq.${q(chat.id)}`,
           retorno: false,
+          // mensagem antiga (histórico recuperado ao parear) não troca a prévia
           body: JSON.stringify({
             total_mensagens: chat.total_mensagens + inseridas.length,
-            ultima_mensagem_em:
-              !chat.ultima_mensagem_em || maisRecente.data > chat.ultima_mensagem_em ? maisRecente.data : chat.ultima_mensagem_em,
-            ultimo_texto: maisRecente.texto.slice(0, 160),
+            ...(!chat.ultima_mensagem_em || maisRecente.data > chat.ultima_mensagem_em
+              ? { ultima_mensagem_em: maisRecente.data, ultimo_texto: maisRecente.texto.slice(0, 160) }
+              : {}),
             nome,
           }),
         })

@@ -41,6 +41,24 @@ para mudar com a variável `JANELA_DIAS` no serviço. Conversa anterior a essa
 janela não é importada: se quiser uma antiga no painel, exporte pelo WhatsApp
 e use a tela de analisar conversa.
 
+**Histórico ao parear.** Quando o número é pareado (ou pareado de novo), o
+WhatsApp manda o histórico recente das conversas. A ponte aproveita o que for
+dos últimos 15 dias (`HISTORICO_DIAS`); o painel ignora o que já tinha pelo id
+da mensagem. É assim que se recupera o que ficou de fora quando a sessão parou
+de receber.
+
+**Conectado e mudo.** De 30/11 a 10/12/2026 o WhatsApp deixou de entregar
+mensagens à ponte sem derrubar a conexão: a tela dizia "Conectado" e nada
+entrava. Três defesas desde então:
+
+- a ponte reconecta sozinha quando passa 4 horas (`SILENCIO_HORAS`) sem ver
+  nenhuma mensagem, entre 9h e 20h de Brasília, no máximo uma vez a cada 4 horas;
+- conta mensagens que chegam ilegíveis (sinal clássico de sessão
+  dessincronizada) e a tela fica vermelha quando elas dominam;
+- o painel compara com a última mensagem guardada no banco: pareado e sem
+  nada novo há mais de 24 horas, a verificação "Vendo mensagens" fica
+  vermelha e a tela inicial avisa para parear de novo.
+
 E o que ela nunca faz: enviar mensagem, entrar em grupo, marcar conversa como
 lida ou aparecer como online. Suas notificações continuam indo normalmente
 para o celular.

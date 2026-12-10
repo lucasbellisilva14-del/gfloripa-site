@@ -195,3 +195,33 @@ test('nunca houve notícia: desconectado, sem acusar pulso perdido', () => {
   assert.equal(r.msSemPulso, null)
   assert.equal(check(r, 'servico').ok, null)
 })
+
+// O caso de 30/11 a 10/12/2026: pareado, pulso em dia, tela verde, e nenhuma
+// mensagem chegando. Agora a verificação "Vendo mensagens" fica vermelha.
+test('conectado mas mudo há mais de um dia: Vendo mensagens fica vermelho', async () => {
+  const { whatsappMudo } = await import('../../src/lib/painel/whatsapp-situacao.ts')
+  const dezDias = 10 * 24 * 3600_000
+  const r = situacaoWhatsapp({ ...base, estado: estado({ diagnostico: diag({ desde: iso(5 * 60_000) }) }), ultimaMensagemEm: iso(dezDias) })
+  const vendo = r.verificacoes.find((v) => v.chave === 'vendo')
+  assert.equal(r.situacao, 'conectado')
+  assert.equal(vendo.ok, false)
+  assert.match(vendo.detalhe, /nenhuma mensagem chega há 10 dias/)
+  assert.match(vendo.detalhe, /Parear de novo/)
+  assert.equal(whatsappMudo({ conectadoDesde: null, ultimaMensagem: iso(dezDias), agoraMs: AGORA }), true)
+  assert.equal(whatsappMudo({ conectadoDesde: null, ultimaMensagem: iso(3600_000), agoraMs: AGORA }), false)
+  assert.equal(whatsappMudo({ conectadoDesde: null, ultimaVista: iso(60_000), ultimaMensagem: iso(dezDias), agoraMs: AGORA }), false)
+})
+
+test('serviço acabou de subir e a última mensagem no painel é recente: verde', () => {
+  const r = situacaoWhatsapp({ ...base, estado: estado({ diagnostico: diag({ desde: iso(30 * 60_000) }) }), ultimaMensagemEm: iso(2 * 3600_000) })
+  const vendo = r.verificacoes.find((v) => v.chave === 'vendo')
+  assert.equal(vendo.ok, true)
+  assert.match(vendo.detalhe, /última mensagem no painel/)
+})
+
+test('muitas mensagens ilegíveis e nenhuma aceita: vermelho', () => {
+  const r = situacaoWhatsapp({ ...base, estado: estado({ diagnostico: diag({ vistas: 6, nao_decifradas: 6, aceitas: 0, ultima_vista_em: iso(60_000) }) }) })
+  const vendo = r.verificacoes.find((v) => v.chave === 'vendo')
+  assert.equal(vendo.ok, false)
+  assert.match(vendo.detalhe, /6 chegaram ilegíveis/)
+})
