@@ -327,6 +327,9 @@ export type LeadInput = {
   utm_source?: string
   utm_medium?: string
   utm_campaign?: string
+  // origem e fonte próprias (o painel usa a origem do atendimento, não a do site)
+  origem_id?: string
+  source?: string
 }
 
 // Cria um lead no CRM Jetimob (POST /leads/{PUBLIC_KEY}, multipart/form-data).
@@ -340,9 +343,9 @@ export async function createLead(input: LeadInput): Promise<void> {
   form.set('email', input.email)
   // só dígitos, sem DDI: evita variantes do mesmo número no contato do CRM
   form.set('phone', input.phone.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''))
-  form.set('source', 'Site Nagamboa')
+  form.set('source', input.source ?? 'Site Nagamboa')
   // Origem oficial do painel (app.jetimob.com/origens); sem ela o lead fica sem origem no CRM
-  const origemId = process.env.JETIMOB_LEAD_ORIGEM_ID
+  const origemId = input.origem_id ?? process.env.JETIMOB_LEAD_ORIGEM_ID
   if (origemId) form.set('prospecting_supply_id', origemId)
   if (input.message) form.set('message', input.message)
   if (input.property_code) form.set('property_code', input.property_code)

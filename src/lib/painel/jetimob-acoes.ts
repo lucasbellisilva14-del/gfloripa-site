@@ -18,7 +18,8 @@ export type OportunidadeJetimob = {
   responsavel: string | null
   parada: boolean
 }
-export type BuscaJetimob = { pessoas: PessoaJetimob[]; oportunidades: OportunidadeJetimob[] }
+export type FunilJetimob = { id: number; nome: string; contrato: string; etapas: EtapaJetimob[] }
+export type BuscaJetimob = { pessoas: PessoaJetimob[]; oportunidades: OportunidadeJetimob[]; funis: FunilJetimob[] }
 
 // ---- funções puras (testadas) -----------------------------------------------
 
@@ -51,7 +52,7 @@ export function lerJson(r: ResultadoFerramenta): unknown {
   }
 }
 
-type FunilBruto = { id: number; name: string; contract?: string; steps?: { id: number; name: string }[] }
+export type FunilBruto = { id: number; name: string; contract?: string; steps?: { id: number; name: string }[] }
 type ColunaBruta = { stepId: number; name: string; items?: { opportunityId: number; name: string; phone?: string | null; responsible?: string | null; isStagnant?: boolean; status?: string }[] }
 
 // Oportunidades de um funil (resposta de oportunidades_listar) que são do
@@ -80,6 +81,10 @@ export function oportunidadesDoCliente(
     }
   }
   return saida
+}
+
+export function paraFunil(f: FunilBruto): FunilJetimob {
+  return { id: f.id, nome: f.name, contrato: f.contract ?? '', etapas: (f.steps ?? []).map((s) => ({ id: s.id, nome: s.name })) }
 }
 
 // Texto simples vira HTML com quebras de linha preservadas.
@@ -129,7 +134,7 @@ export async function buscarNoJetimob(db: PainelDb, corretorId: number, cliente:
       const colunas = ((lerJson(r) as { columns?: ColunaBruta[] } | null)?.columns ?? [])
       oportunidades.push(...oportunidadesDoCliente(funil, colunas, cliente))
     }
-    return { pessoas, oportunidades }
+    return { pessoas, oportunidades, funis: funis.map(paraFunil) }
   })
 }
 
