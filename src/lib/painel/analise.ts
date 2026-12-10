@@ -63,6 +63,8 @@ export type EntradaAnalise = {
   tipoCliente?: TipoCliente | null
   // modelo escolhido pelo gestor (padrão ou econômico); sem ele, o do servidor
   modelo?: string | null
+  // o que o CRM Jetimob registra do cliente (linhas prontas), quando conectado
+  crm?: string[] | null
 }
 
 export type SaidaAnalise = {
@@ -102,7 +104,14 @@ QUANDO A CONVERSA VIER COMO IMAGEM (prints de tela):
 - Preencha o campo transcricao com o diálogo que leu, uma mensagem por linha, no formato "[data hora] Quem: texto" quando data e hora estiverem visíveis, ou "Quem: texto" quando não estiverem. No WhatsApp, as mensagens alinhadas à direita são do corretor e as da esquerda são do cliente.
 - Não invente trecho ilegível: escreva [ilegível] no lugar.
 - Se os prints não contiverem conversa nenhuma, diga isso no resumo em vez de inventar uma análise.
-- Quando a conversa vier como texto, devolva transcricao como null.`
+- Quando a conversa vier como texto, devolva transcricao como null.
+
+QUANDO HOUVER UM BLOCO "DADOS DO CRM JETIMOB":
+- É o registro oficial da imobiliária: etapa do funil, notas e atividades de outros atendimentos e imóveis já favoritados. Use para entender em que ponto o cliente está e o que já foi feito, sem tratar nota antiga como fato novo.
+- Se a etapa do CRM estiver atrás do que a conversa mostra (ex.: CRM em qualificação e a visita já marcada), diga isso em um insight, com a etapa que deveria estar.
+- Oportunidade marcada como parada ou atividade pendente vencida é risco de perda: aponte em um insight com o que fazer.
+- Não sugira como novidade imóvel que já está nos favoritos; se citar um deles, trate como já apresentado.
+- Em lembretes, não recrie atividade que já está pendente no CRM com o mesmo assunto.`
 
 function montarSystem(padrao: string): { type: 'text'; text: string; cache_control?: { type: 'ephemeral' } }[] {
   return [
@@ -155,6 +164,9 @@ function montarMensagemUsuario(e: EntradaAnalise): string {
       )
     }
     linhas.push('')
+  }
+  if (e.crm?.length) {
+    linhas.push('DADOS DO CRM JETIMOB (registro oficial, lido agora):', ...e.crm, '')
   }
   if (imagens.length) {
     linhas.push(

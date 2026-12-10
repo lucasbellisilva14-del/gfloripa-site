@@ -11,6 +11,7 @@ import ClienteEditar from '@/components/painel/ClienteEditar'
 import RegistrarVisita from '@/components/painel/RegistrarVisita'
 import JuntarFichas from '@/components/painel/JuntarFichas'
 import JetimobCliente from '@/components/painel/JetimobCliente'
+import SugestaoImoveis from '@/components/painel/SugestaoImoveis'
 import { fichasRepetidas } from '@/lib/painel/fichas'
 import { classificarLembrete, formatarData, formatarDataCurta, iniciais } from '@/lib/painel/formato'
 import { ROTULO_TEMPERATURA, type Lembrete } from '@/lib/painel/tipos'
@@ -161,6 +162,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
               </ul>
             )}
           </section>
+          {!somenteLeitura && <SugestaoImoveis clienteId={id} clienteNome={cliente.nome} />}
         </div>
 
         <div style={{ display: 'grid', gap: 16 }}>

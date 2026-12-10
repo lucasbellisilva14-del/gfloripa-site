@@ -64,3 +64,15 @@ export async function imoveisPorCodigos(codigos: string[]): Promise<Record<strin
   )
   return saida
 }
+
+// Carteira inteira da imobiliária (para sugerir imóveis ao cliente). Sem
+// chave ou com erro, os imóveis de demonstração.
+export async function imoveisDaImobiliaria(): Promise<{ imoveis: Property[]; demo: boolean }> {
+  if (!jetimobConfigurado()) return { imoveis: IMOVEIS_DEMO, demo: true }
+  try {
+    return { imoveis: await getAllProperties(), demo: false }
+  } catch (err) {
+    console.error('Painel: erro ao buscar a carteira na Jetimob:', err)
+    return { imoveis: IMOVEIS_DEMO, demo: true }
+  }
+}

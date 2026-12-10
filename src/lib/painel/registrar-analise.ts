@@ -14,6 +14,7 @@ import { analisarConversa, type HistoricoCliente, type SaidaAnalise } from './an
 import type { ImagemEnviada } from './extrair-conteudo'
 import { getDb, normalizarTelefone } from './db'
 import { modeloDasAnalises } from './metas-e-modelo'
+import { contextoJetimob, linhasDoContexto } from './jetimob-contexto'
 import type { Analise, Cliente, Conversa, CorretorLogado, TipoCliente } from './tipos'
 import { MARCA_TEXTO_APAGADO, ROTULO_ESTAGIO, ROTULO_TEMPERATURA, ROTULO_TIPO_CLIENTE } from './tipos'
 
@@ -42,6 +43,8 @@ export type ResultadoRegistro = {
   analise: Analise
   // true quando a análise recebeu o histórico de um cliente já conhecido
   comHistorico: boolean
+  // true quando a análise recebeu os dados do CRM Jetimob
+  comJetimob: boolean
 }
 
 // Quanto de conversa anterior entra no prompt. Acima disso, mantém o mais
@@ -103,10 +106,18 @@ export async function analisarERegistrar(e: EntradaRegistro): Promise<ResultadoR
   if (!cliente && e.clienteNome?.trim()) cliente = await db.buscarClientePorNome(e.clienteNome, e.corretor.id)
 
   let historico: HistoricoCliente | null = null
+  // CRM Jetimob em paralelo com o histórico do painel; sem conexão ou sem
+  // resposta a tempo, a análise segue sem ele
+  const crmPromessa = contextoJetimob(db, e.corretor.id, {
+    nome: e.clienteNome?.trim() || cliente?.nome || '',
+    telefone: e.clienteTelefone?.trim() || cliente?.telefone || null,
+    email: cliente?.email ?? null,
+  }).catch(() => null)
   if (cliente) {
     const [conversas, analises] = await Promise.all([db.listarConversasDoCliente(cliente.id), db.listarAnalisesDoCliente(cliente.id)])
     historico = montarHistorico(cliente, conversas, analises)
   }
+  const crm = await crmPromessa
 
   // tipo que vai como dica para a I.A.: o fixado pelo corretor vale acima de tudo
   const tipoFixado: TipoCliente | undefined =
@@ -128,6 +139,7 @@ export async function analisarERegistrar(e: EntradaRegistro): Promise<ResultadoR
     tipoCliente: tipoFixado,
     historico,
     modelo: await modeloDasAnalises(db),
+    crm: crm ? linhasDoContexto(crm) : null,
   })
   const r = saida.resultado
 
@@ -215,7 +227,7 @@ export async function analisarERegistrar(e: EntradaRegistro): Promise<ResultadoR
   if (e.codigoImovel) codigos.add(e.codigoImovel)
   for (const codigo of codigos) await db.adicionarImovelInteresse(cliente.id, codigo, 'ia')
 
-  return { saida, cliente: atualizado ?? cliente, conversa, analise, comHistorico: historico !== null }
+  return { saida, cliente: atualizado ?? cliente, conversa, analise, comHistorico: historico !== null, comJetimob: crm !== null }
 }
 
 // Último recurso quando nem o corretor nem a I.A. definiram o tipo. É só um
