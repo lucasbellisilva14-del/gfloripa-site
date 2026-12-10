@@ -392,3 +392,22 @@ export async function diagnosticar(db: PainelDb, corretorId: number): Promise<{ 
   }
   return { token: { expira_em: t.expira_em ? new Date(t.expira_em).toISOString() : null, tamanho: token.length }, testes }
 }
+
+// Várias ferramentas numa sessão só (uma conexão para a busca inteira).
+export async function usarFerramentas<T>(
+  db: PainelDb,
+  corretorId: number,
+  fn: (ferramenta: (nome: string, argumentos: Record<string, unknown>) => Promise<ResultadoFerramenta>) => Promise<T>
+): Promise<T> {
+  return comSessao(db, corretorId, (chamar) =>
+    fn(async (nome, argumentos) => {
+      const r = (await chamar('tools/call', { name: nome, arguments: argumentos })) as {
+        content?: { type: string; text?: string }[]
+        isError?: boolean
+        structuredContent?: unknown
+      }
+      const texto = (r.content ?? []).filter((c) => c.type === 'text' && c.text).map((c) => c.text).join('\n')
+      return { texto, erro: Boolean(r.isError), estruturado: r.structuredContent ?? null }
+    })
+  )
+}

@@ -10,9 +10,10 @@ import CopiarBotao from '@/components/painel/CopiarBotao'
 import ClienteEditar from '@/components/painel/ClienteEditar'
 import RegistrarVisita from '@/components/painel/RegistrarVisita'
 import JuntarFichas from '@/components/painel/JuntarFichas'
+import JetimobCliente from '@/components/painel/JetimobCliente'
 import { fichasRepetidas } from '@/lib/painel/fichas'
 import { classificarLembrete, formatarData, formatarDataCurta, iniciais } from '@/lib/painel/formato'
-import { ROTULO_TEMPERATURA } from '@/lib/painel/tipos'
+import { ROTULO_TEMPERATURA, type Lembrete } from '@/lib/painel/tipos'
 import { formatPrice } from '@/lib/jetimob'
 
 export default async function ClientePage({ params }: { params: Promise<{ id: string }> }) {
@@ -163,6 +164,7 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
         </div>
 
         <div style={{ display: 'grid', gap: 16 }}>
+          {!somenteLeitura && <JetimobCliente clienteId={id} notaSugerida={ultima?.texto_jetimob ?? ''} tarefaSugerida={tarefaSugerida(lembretes, ultima?.proximos_passos ?? [], cliente.nome)} />}
           <section className="p-card">
             <div className="p-card-head"><h2>Lembretes</h2></div>
             {!somenteLeitura && (
@@ -226,4 +228,13 @@ export default async function ClientePage({ params }: { params: Promise<{ id: st
       </div>
     </>
   )
+}
+
+// Tarefa já preenchida no card do Jetimob: o próximo lembrete pendente ou,
+// sem lembrete, o primeiro próximo passo da última análise para amanhã.
+function tarefaSugerida(lembretes: Lembrete[], passos: string[], nome: string): { assunto: string; data: string } {
+  const proximo = lembretes.filter((l) => l.status === 'pendente').sort((a, b) => a.data.localeCompare(b.data))[0]
+  if (proximo) return { assunto: proximo.titulo, data: proximo.data.slice(0, 10) }
+  const amanha = new Date(Date.now() + 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
+  return { assunto: passos[0] ? `${nome}: ${passos[0]}`.slice(0, 200) : `Retornar para ${nome}`, data: amanha }
 }

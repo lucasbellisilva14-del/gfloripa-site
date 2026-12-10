@@ -233,7 +233,7 @@ export default function AnaliseResultadoView({ analise, clienteNome, envioJetimo
           </div>
         </div>
         <p className="p-pre">{r.texto_jetimob}</p>
-        {!envioJetimob && <p className="p-muted p-small" style={{ marginTop: 8 }}>Cole no histórico do lead no Jetimob. O envio automático depende de endpoint de anotação na API (ver docs/painel/jetimob-api.md).</p>}
+        {!envioJetimob && <p className="p-muted p-small" style={{ marginTop: 8 }}>Cole no histórico do lead no Jetimob, ou use o card Jetimob na ficha do cliente para registrar direto (precisa do Jetimob conectado em Configurações).</p>}
       </section>
 
       <section className="p-card">
