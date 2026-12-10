@@ -6,6 +6,7 @@ import { getDb } from '@/lib/painel/db'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
 import LembreteAcoes from '@/components/painel/LembreteAcoes'
 import CarteiraJetimob from '@/components/painel/CarteiraJetimob'
+import AssistenteCorretor from '@/components/painel/AssistenteCorretor'
 import { whatsappMudo } from '@/lib/painel/whatsapp-situacao'
 import type { EstadoWhatsapp } from '@/lib/painel/tipos'
 import { classificarLembrete, formatarDataCurta, iniciais, tempoRelativo } from '@/lib/painel/formato'
@@ -126,6 +127,7 @@ export default async function DashboardPage() {
         </section>
       )}
 
+      <AssistenteCorretor />
       <CarteiraJetimob />
 
       <div className="p-grid p-grid-4" style={{ marginBottom: 18 }}>
