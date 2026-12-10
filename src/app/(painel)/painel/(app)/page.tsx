@@ -5,6 +5,7 @@ import { getCorretorLogado } from '@/lib/painel/sessao'
 import { getDb } from '@/lib/painel/db'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
 import LembreteAcoes from '@/components/painel/LembreteAcoes'
+import CarteiraJetimob from '@/components/painel/CarteiraJetimob'
 import { classificarLembrete, formatarDataCurta, iniciais, tempoRelativo } from '@/lib/painel/formato'
 import { ROTULO_TEMPERATURA, TEMPERATURAS, type ChatWhatsapp, type Cliente } from '@/lib/painel/tipos'
 
@@ -106,6 +107,8 @@ export default async function DashboardPage() {
           </div>
         </section>
       )}
+
+      <CarteiraJetimob />
 
       <div className="p-grid p-grid-4" style={{ marginBottom: 18 }}>
         <div className="p-card p-stat">
