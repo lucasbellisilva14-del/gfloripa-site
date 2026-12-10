@@ -18,13 +18,13 @@ Funciona em três situações, sem quebrar o site público em nenhuma delas:
 
 | Rota | O que mostra | Captura |
 | --- | --- | --- |
-| `/painel/equipe` | Painel do gestor (só papel gestor): números por corretor, funil, pontos fortes e lacunas recorrentes, alertas, todos os atendimentos e clientes, relatório da equipe pela I.A. Somente leitura. | `capturas/13-equipe.png` |
+| `/painel/equipe` | Painel do gestor (só papel gestor): números por corretor, funil, pontos fortes e lacunas recorrentes, alertas, todos os atendimentos e clientes, relatório da equipe pela I.A. Somente leitura. Card **Funil no Jetimob** (com o Jetimob do gestor conectado): o funil real de cada corretor (abertas, paradas, sem próxima atividade e por etapa do Funil de Venda) e de onde vêm os leads dos últimos 30 dias, com quantos viraram oportunidade; guardado por uma hora e usado também na pauta da reunião. | `capturas/13-equipe.png` |
 | `/painel/login` | Usuário e senha por corretor (tabela `corretores`), cookie de sessão assinado (14 dias). Sem usuário, a senha mestra `PAINEL_SENHA` entra como gestor. | `capturas/01-login.png` |
 | `/painel` | Dashboard: leads por temperatura, lembretes de hoje e atrasados, análises na semana, clientes ordenados por temperatura, últimas análises. Card **No Jetimob** (com o Jetimob conectado): leads novos ainda não resolvidos, oportunidades esquecidas no funil (paradas ou sem nenhuma atividade marcada, de todos os funis) e a agenda (hoje, atrasadas, próximas), com link para a ficha quando o cliente está no painel. O retrato fica guardado 15 minutos; o botão Atualizar força nova leitura. | `capturas/02-dashboard.png`, `08-dashboard-escuro.png` |
 | `/painel/whatsapp` | Ponte com o WhatsApp: código QR, status da conexão e conversas capturadas, com botão para analisar cada uma. Somente leitura, nunca envia. Ver `whatsapp.md`. | `capturas/10-whatsapp.png`, `11-whatsapp-analise.png` |
 | `/painel/analisar` | Formulário com texto colado e/ou até 10 arquivos (prints PNG e JPG, .txt do WhatsApp, .zip da exportação com mídia, .pdf, .md, .docx; 4 MB no total), mais nome, telefone, código do imóvel, tipo e data. Aceita arrastar e colar com Ctrl+V. Resultado em cards com botão copiar e "criar lembrete". | `capturas/03-analise.png`, `12-analisar-arquivos.png` |
 | `/painel/clientes` e `/painel/clientes/[id]` | Lista da carteira; página do cliente com fatos consolidados, evolução da temperatura, imóveis de interesse (dados do Jetimob quando há chave), lembretes, linha do tempo e edição da ficha (nome, telefone, e-mail, tipo; o tipo editado fica fixado). Card **Jetimob** (com o Jetimob conectado em Configurações): acha a pessoa e as oportunidades abertas e, a cada clique confirmado, registra nota, cria tarefa na agenda do corretor ou muda a etapa do funil. Card **Imóveis para sugerir**: cruza o perfil levantado pela I.A. (orçamento, região, tipo de imóvel, quartos e tipo do cliente) com a carteira inteira da imobiliária, sem repetir imóveis de interesse, citados ou favoritados na oportunidade do Jetimob, explica por que cada um combina e monta a mensagem pronta para copiar. | `capturas/04-cliente.png` |
-| `/painel/analises/[id]` | Uma análise salva, com a conversa original. Card **Registrar tudo no Jetimob** (com o Jetimob conectado): monta um plano a partir da análise (cadastro do cliente se ele não existir, funil pelo tipo do cliente, etapa pelo estágio, valor máximo pelo orçamento, nota com a temperatura, tarefas dos lembretes futuros e visita ao imóvel citado), o corretor revisa e edita tudo e grava com um clique; a tela mostra o resultado de cada passo. | |
+| `/painel/analises/[id]` | Uma análise salva, com a conversa original. Card **Retorno sobre o imóvel** (quando a análise cita imóveis): rascunho com interesse, objeções e próximo passo, gravado como nota na timeline do imóvel no Jetimob para quem cuida do proprietário. Card **Registrar tudo no Jetimob** (com o Jetimob conectado): monta um plano a partir da análise (cadastro do cliente se ele não existir, funil pelo tipo do cliente, etapa pelo estágio, valor máximo pelo orçamento, nota com a temperatura, tarefas dos lembretes futuros e visita ao imóvel citado), o corretor revisa e edita tudo e grava com um clique; a tela mostra o resultado de cada passo. | |
 | `/painel/lembretes` | Atrasados, hoje, próximos, concluídos; criação manual. Com o Jetimob conectado, lembrete e atividade do mesmo compromisso (mesmo dia e assunto, ou mesmo dia, hora e primeiro nome do cliente) andam juntos: concluir o lembrete conclui a atividade no Jetimob, e atividade concluída no Jetimob conclui o lembrete na próxima leitura da carteira. | `capturas/05-lembretes.png` |
 | `/painel/imoveis` | Imóveis do corretor logado (`getAllProperties` filtrado por `id_corretor`) com busca. | `capturas/06-imoveis.png` |
 | `/painel/configuracoes` | Estado das integrações e editor do padrão de atendimento. | `capturas/07-configuracoes.png` |
@@ -52,6 +52,8 @@ src/app/api/painel/
   analises/[id]/jetimob              plano (GET) e gravação (POST) do registro no Jetimob
   clientes/[id]/sugestoes            imóveis sugeridos para o cliente
   jetimob/carteira                   retrato da carteira no Jetimob (?atualizar=1 força)
+  equipe/jetimob                     funil real da equipe no Jetimob (gestor)
+  analises/[id]/imovel               nota de retorno na timeline do imóvel
 servicos/whatsapp/                   ponte do WhatsApp (fora da Vercel, ver whatsapp.md)
 src/lib/painel/
   auth.ts, sessao.ts                 senha, HMAC (Web Crypto), corretor logado
@@ -74,6 +76,8 @@ src/lib/painel/
   jetimob-contexto.ts                o que o CRM sabe do cliente (etapa, notas, atividades, favoritos) para a análise
   sugestao-imoveis.ts                imóveis da carteira que combinam com o cliente
   jetimob-carteira.ts                retrato da carteira no Jetimob e ponte lembretes x atividades
+  jetimob-equipe.ts                  funil real por corretor e origens dos leads (gestor)
+  jetimob-imovel.ts                  retorno do cliente como nota no imóvel
   orcamento.ts                       teto do orçamento em reais a partir de texto livre
                                      pelo MCP e registra nota, tarefa e etapa
   demo.ts, formato.ts, tipos.ts

@@ -6,6 +6,7 @@ import { montarVisaoEquipe } from '@/lib/painel/equipe'
 import { obterRelatorioGuardado } from '@/lib/painel/relatorio-equipe'
 import { obterMetas } from '@/lib/painel/metas-e-modelo'
 import { montarPauta } from '@/lib/painel/reuniao'
+import { equipeGuardada, pautaJetimob } from '@/lib/painel/jetimob-equipe'
 import { NaMeta, Variacao } from '@/components/painel/Variacao'
 import BotaoImprimir from '@/components/painel/BotaoImprimir'
 import { formatarData, formatarUsd } from '@/lib/painel/formato'
@@ -17,9 +18,11 @@ export default async function ReuniaoPage() {
   const corretor = (await getCorretorLogado())!
   if (corretor.papel !== 'gestor') notFound()
   const db = await getDb()
-  const [visao, relatorio, metas] = await Promise.all([montarVisaoEquipe(db), obterRelatorioGuardado(db), obterMetas(db)])
+  const [visao, relatorio, metas, jetimob] = await Promise.all([montarVisaoEquipe(db), obterRelatorioGuardado(db), obterMetas(db), equipeGuardada(db)])
   const t = visao.totais
-  const pauta = montarPauta(visao, metas)
+  // o retrato do Jetimob vem do que a tela da equipe já leu (guardado), para
+  // a reunião abrir na hora
+  const pauta = [...montarPauta(visao, metas), ...(jetimob ? pautaJetimob(jetimob) : [])]
   const ativos = visao.porCorretor.filter((r) => r.corretor.ativo)
 
   return (
