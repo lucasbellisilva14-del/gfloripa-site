@@ -87,11 +87,11 @@ test('mensagem para a I.A. traz as refs e os fatos', () => {
 })
 
 test('plano vence uma vez por dia, depois das 6h de Brasília', () => {
-  const plano = { gerado_em: '2026-12-09T20:00:00Z' }
+  const plano = { gerado_em: '2026-12-09T20:00:00Z', versao: 2 }
   assert.equal(a.assistenteVencido(null), true)
   assert.equal(a.assistenteVencido(plano, new Date('2026-12-10T08:00:00Z')), false) // 5h em SP
   assert.equal(a.assistenteVencido(plano, new Date('2026-12-10T10:00:00Z')), true) // 7h em SP
-  assert.equal(a.assistenteVencido({ gerado_em: '2026-12-10T10:30:00Z' }, new Date('2026-12-10T18:00:00Z')), false)
+  assert.equal(a.assistenteVencido({ gerado_em: '2026-12-10T10:30:00Z', versao: 2 }, new Date('2026-12-10T18:00:00Z')), false)
 })
 
 // Caso real (10/12/2026): visita do Binho na sexta 11/12 virou "hoje". O

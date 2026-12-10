@@ -243,6 +243,15 @@ export async function executarRegistro(
 ): Promise<PassoRegistro[]> {
   const passos: PassoRegistro[] = []
   const registrar = (passo: string, ok: boolean, detalhe: string) => passos.push({ passo, ok, detalhe })
+  // oportunidade e tarefas ficam com o corretor do painel, mesmo que o
+  // Jetimob esteja conectado com outra conta (a do administrador, por exemplo)
+  let dono: string
+  try {
+    dono = await (await import('./jetimob-usuario')).responsavelParaCriar(db, corretor.id)
+  } catch (err) {
+    registrar('Responsável no Jetimob', false, (err as Error).message)
+    return passos
+  }
 
   await usarFerramentas(db, corretor.id, async (ferramenta) => {
     // 1. cadastro. Antes de criar, procura de novo (telefone com e sem o 9,
@@ -307,7 +316,7 @@ export async function executarRegistro(
       const r = await ferramenta('oportunidades_criar', {
         person_id: personId,
         funil: String(pedido.funil_id),
-        responsavel: 'eu',
+        responsavel: dono,
         ...(pedido.etapa_id ? { etapa: String(pedido.etapa_id) } : {}),
         ...(pedido.valor_max ? { valor_max: pedido.valor_max } : {}),
       })
@@ -341,7 +350,7 @@ export async function executarRegistro(
     for (const t of pedido.tarefas) {
       const r = await ferramenta('atividades_criar', {
         type: t.tipo,
-        responsible: 'eu',
+        responsible: dono,
         date: t.data,
         time: t.hora,
         duration_minutes: 30,
@@ -369,7 +378,7 @@ export async function executarRegistro(
       }
       const r = await ferramenta('oportunidades_agendar_visita', {
         opportunity_id: oportunidadeId,
-        responsible: 'eu',
+        responsible: dono,
         date: pedido.visita.data,
         time: pedido.visita.hora,
         duration_minutes: 60,

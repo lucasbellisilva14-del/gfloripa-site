@@ -66,6 +66,9 @@ test('cliente do painel pelo telefone ou nome', () => {
 test('retrato vence depois de 15 minutos', () => {
   const agora = Date.parse('2026-12-10T12:00:00Z')
   assert.equal(c.carteiraVencida(null, agora), true)
-  assert.equal(c.carteiraVencida({ atualizado_em: '2026-12-10T11:50:00Z' }, agora), false)
-  assert.equal(c.carteiraVencida({ atualizado_em: '2026-12-10T11:40:00Z' }, agora), true)
+  const dono = { id: 77723, nome: 'Lucas Belli da Silva' }
+  assert.equal(c.carteiraVencida({ atualizado_em: '2026-12-10T11:50:00Z', responsavel: dono }, agora), false)
+  assert.equal(c.carteiraVencida({ atualizado_em: '2026-12-10T11:40:00Z', responsavel: dono }, agora), true)
+  // retrato de antes da identificação do usuário (podia ser de outra conta) é refeito
+  assert.equal(c.carteiraVencida({ atualizado_em: '2026-12-10T11:50:00Z' }, agora), true)
 })
