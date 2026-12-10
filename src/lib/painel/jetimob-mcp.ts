@@ -138,10 +138,13 @@ export async function trocarCodigo(db: PainelDb, corretorId: number, cliente: Cl
   })
   const token = paraGuardar(r)
   await db.salvarConfig(chaveToken(corretorId), JSON.stringify({ ...token, client_id: cliente.client_id }))
+  // outra conta pode ter entrado: esquece quem era o usuário no Jetimob
+  await db.salvarConfig(`jetimob_usuario:${corretorId}`, '').catch(() => undefined)
 }
 
 export async function desconectar(db: PainelDb, corretorId: number): Promise<void> {
   await db.salvarConfig(chaveToken(corretorId), '')
+  await db.salvarConfig(`jetimob_usuario:${corretorId}`, '').catch(() => undefined)
 }
 
 type TokenGuardado = TokenJetimob & { client_id?: string }
@@ -410,4 +413,21 @@ export async function usarFerramentas<T>(
       return { texto, erro: Boolean(r.isError), estruturado: r.structuredContent ?? null }
     })
   )
+}
+
+// Lê recursos do MCP (jetimob://me, jetimob://usuarios) numa sessão só.
+export async function lerRecursos(db: PainelDb, corretorId: number, uris: string[]): Promise<unknown[]> {
+  return comSessao(db, corretorId, async (chamar) => {
+    const saida: unknown[] = []
+    for (const uri of uris) {
+      const r = (await chamar('resources/read', { uri })) as { contents?: { text?: string }[] } | null
+      const texto = r?.contents?.[0]?.text ?? ''
+      try {
+        saida.push(texto ? JSON.parse(texto) : null)
+      } catch {
+        saida.push(null)
+      }
+    }
+    return saida
+  })
 }

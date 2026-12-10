@@ -55,6 +55,8 @@ export type CarteiraJetimob = {
   totalAbertas: number | null
   agenda: AtividadeJetimob[] // atrasadas dos últimos 30 dias, hoje e próximos 14 dias
   avisos: string[]
+  // de quem é a carteira no Jetimob (null: não identificado, nada é lido)
+  responsavel?: { id: number; nome: string } | null
 }
 
 const CHAVE = (corretorId: number) => `jetimob_carteira:${corretorId}`
@@ -222,10 +224,10 @@ export function clienteDoPainel(clientes: Cliente[], item: { nome: string; telef
 
 type Ferramenta = (nome: string, argumentos: Record<string, unknown>) => Promise<ResultadoFerramenta>
 
-async function lerAgenda(ferramenta: Ferramenta, hoje: string, avisos: string[]): Promise<AtividadeJetimob[]> {
+async function lerAgenda(ferramenta: Ferramenta, hoje: string, avisos: string[], quem: string): Promise<AtividadeJetimob[]> {
   const saida: AtividadeJetimob[] = []
   for (let page = 1; page <= 6; page++) {
-    const r = await ferramenta('atividades_listar', { start: somarDias(hoje, -30), end: somarDias(hoje, 14), attributed_to: 'eu', page })
+    const r = await ferramenta('atividades_listar', { start: somarDias(hoje, -30), end: somarDias(hoje, 14), attributed_to: quem, page })
     if (r.erro) {
       avisos.push(`Agenda: ${r.texto.slice(0, 160)}`)
       break
@@ -239,12 +241,19 @@ async function lerAgenda(ferramenta: Ferramenta, hoje: string, avisos: string[])
 
 async function montarCarteira(db: PainelDb, corretorId: number): Promise<CarteiraJetimob> {
   const hoje = hojeSP()
+  const { identidadeJetimob, avisoIdentidade, filtroLeads, filtroResponsavel } = await import('./jetimob-usuario')
+  const corretor = await db.obterCorretor(corretorId).catch(() => null)
+  const id = await identidadeJetimob(db, corretorId)
+  const aviso = avisoIdentidade(id, corretor?.nome ?? 'o corretor')
+  const vazia = { atualizado_em: new Date().toISOString(), leadsNovos: [], oportunidades: [], totalAbertas: null, agenda: [], avisos: aviso ? [aviso] : [], responsavel: null }
+  if (!id.usuario) return vazia
+  const u = id.usuario
   return usarFerramentas(db, corretorId, async (ferramenta) => {
-    const avisos: string[] = []
-    const agenda = await lerAgenda(ferramenta, hoje, avisos)
+    const avisos: string[] = aviso ? [aviso] : []
+    const agenda = await lerAgenda(ferramenta, hoje, avisos, filtroResponsavel(u))
 
     let leadsNovos: LeadJetimob[] = []
-    const rl = await ferramenta('leads_listar', { responsavel: 'somente-eu', status: '1' })
+    const rl = await ferramenta('leads_listar', { responsavel: filtroLeads(u), status: '1' })
     if (rl.erro) avisos.push(`Leads: ${rl.texto.slice(0, 160)}`)
     else leadsNovos = lerLeads(lerJson(rl))
 
@@ -253,7 +262,7 @@ async function montarCarteira(db: PainelDb, corretorId: number): Promise<Carteir
     const listas: OportunidadeCarteira[][] = []
     let totalAbertas: number | null = funis.length ? 0 : null
     for (const f of funis) {
-      const base = { funil: String(f.id), responsavel: 'eu', status: 'abertas' }
+      const base = { funil: String(f.id), responsavel: filtroResponsavel(u), status: 'abertas' }
       const rt = await ferramenta('oportunidades_listar', base)
       if (!rt.erro && totalAbertas !== null) totalAbertas += totalDasColunas(lerJson(rt))
       const rp = await ferramenta('oportunidades_listar', { ...base, atualizacao: 'estagnadas' })
@@ -268,6 +277,7 @@ async function montarCarteira(db: PainelDb, corretorId: number): Promise<Carteir
       totalAbertas,
       agenda: agenda.filter((a) => a.situacao !== 'concluida' || a.data >= somarDias(hoje, -7)),
       avisos,
+      responsavel: { id: u.id, nome: u.nome },
     }
   })
 }
@@ -283,7 +293,8 @@ export async function carteiraGuardada(db: PainelDb, corretorId: number): Promis
 }
 
 export function carteiraVencida(c: CarteiraJetimob | null, agora = Date.now()): boolean {
-  return !c || agora - new Date(c.atualizado_em).getTime() > VALIDADE_MIN * 60_000
+  // retrato de antes da identificação do usuário no Jetimob não vale
+  return !c || !('responsavel' in c) || agora - new Date(c.atualizado_em).getTime() > VALIDADE_MIN * 60_000
 }
 
 // Retrato da carteira: o guardado se ainda vale, senão um novo. null quando
@@ -323,8 +334,12 @@ export async function concluirNoJetimob(db: PainelDb, corretorId: number, lembre
   const { conectado } = await estadoConexao(db, corretorId).catch(() => ({ conectado: false }))
   if (!conectado) return null
   const dia = hojeSP(new Date(lembrete.data))
+  const { identidadeJetimob, filtroResponsavel } = await import('./jetimob-usuario')
+  const id = await identidadeJetimob(db, corretorId)
+  if (!id.usuario) return null
+  const quem = filtroResponsavel(id.usuario)
   return usarFerramentas(db, corretorId, async (ferramenta) => {
-    const r = await ferramenta('atividades_listar', { start: dia, end: dia, attributed_to: 'eu' })
+    const r = await ferramenta('atividades_listar', { start: dia, end: dia, attributed_to: quem })
     if (r.erro) return null
     const abertas = lerAtividades(lerJson(r), hojeSP()).filter((a) => a.situacao !== 'concluida')
     const alvo = atividadeDoLembrete(lembrete, abertas, nomeCliente)

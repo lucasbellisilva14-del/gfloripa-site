@@ -66,6 +66,7 @@ export type Assistente = {
   feitos: string[] // refs que o corretor marcou como feitas
   base: { clientes: number; leads: number; oportunidades: number; comJetimob: boolean }
   aviso: string | null
+  versao?: number // planos de versões antigas são refeitos
 }
 
 const chave = (corretorId: number) => `assistente:${corretorId}`
@@ -494,8 +495,10 @@ export async function assistenteGuardado(db: PainelDb, corretorId: number): Prom
 }
 
 // Vence uma vez por dia: depois das 6h de Brasília, o plano de ontem é velho.
+export const VERSAO_ASSISTENTE = 2
+
 export function assistenteVencido(a: Assistente | null, agora = new Date()): boolean {
-  if (!a) return true
+  if (!a || a.versao !== VERSAO_ASSISTENTE) return true
   const hojeSP = agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
   const horaSP = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' }).format(agora))
   const geradoSP = new Date(a.gerado_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
@@ -539,6 +542,10 @@ export async function gerarAssistente(db: PainelDb, corretor: CorretorLogado): P
       plano = planoPorRegras(itens, base, agora, `A I.A. não respondeu (${(err as Error).message.slice(0, 120)}); plano montado pelas regras.`)
     }
   }
+  // aviso da conexão do Jetimob (conta de outra pessoa, usuário não achado)
+  const avisoJetimob = jetimob?.avisos.find((a) => a.startsWith('Jetimob conectado') || a.startsWith('O Jetimob está conectado'))
+  if (avisoJetimob) plano.aviso = [plano.aviso, avisoJetimob].filter(Boolean).join(' ')
+  plano.versao = VERSAO_ASSISTENTE
   await db.salvarConfig(chave(corretor.id), JSON.stringify(plano))
   return plano
 }
@@ -562,11 +569,12 @@ export async function criarTarefaJetimob(db: PainelDb, corretorId: number, p: Pr
   const { estadoConexao, usarFerramentas } = await import('./jetimob-mcp')
   const { conectado } = await estadoConexao(db, corretorId).catch(() => ({ conectado: false }))
   if (!conectado) throw new Error('Conecte o Jetimob em Configurações para criar tarefas lá.')
+  const dono = await (await import('./jetimob-usuario')).responsavelParaCriar(db, corretorId)
   const titulo = p.tarefa?.titulo || `${ROTULO_ACAO[p.acao]}: ${p.nome}`
   const data = new Date(Date.now() + (p.tarefa?.em_dias ?? 0) * DIA).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
   const args: Record<string, unknown> = {
     type: TIPO_ATIVIDADE[p.acao],
-    responsible: 'eu',
+    responsible: dono,
     date: data,
     time: '09:00',
     duration_minutes: 30,

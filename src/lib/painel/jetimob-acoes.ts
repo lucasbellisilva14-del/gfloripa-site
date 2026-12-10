@@ -246,6 +246,8 @@ export function validarAcao(b: Record<string, unknown>): AcaoJetimob | string {
 }
 
 export async function executarAcao(db: PainelDb, corretorId: number, a: AcaoJetimob): Promise<string> {
+  // tarefa vai para a agenda do corretor do painel, não da conta conectada
+  const dono = a.acao === 'tarefa' ? await (await import('./jetimob-usuario')).responsavelParaCriar(db, corretorId) : 'eu'
   return usarFerramentas(db, corretorId, async (ferramenta) => {
     if (a.acao === 'nota_pessoa') {
       const r = await ferramenta('pessoas_adicionar_nota', { person_id: a.person_id, text: textoParaHtml(a.texto) })
@@ -260,7 +262,7 @@ export async function executarAcao(db: PainelDb, corretorId: number, a: AcaoJeti
     if (a.acao === 'tarefa') {
       const r = await ferramenta('atividades_criar', {
         type: a.tipo,
-        responsible: 'eu',
+        responsible: dono,
         date: a.data,
         time: a.hora,
         duration_minutes: 30,

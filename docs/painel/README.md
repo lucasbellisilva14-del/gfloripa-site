@@ -306,6 +306,20 @@ primeiro.
   sozinho na primeira abertura do painel depois das 6h de Brasília e no botão
   Atualizar. Custo típico de centavos de dólar por plano.
 
+## Quem é o corretor no Jetimob
+
+`lib/painel/jetimob-usuario.ts`. A conexão do Jetimob de um corretor pode ter
+sido feita com outra conta (a do administrador enxerga os leads de todos). Por
+isso o painel nunca filtra por "eu" às cegas: lê `jetimob://me` e
+`jetimob://usuarios`, casa o corretor do painel com um usuário do Jetimob
+(mesmo e-mail; senão o único cujo nome contém todas as palavras do nome do
+painel) e filtra leads, oportunidades e agenda por esse usuário. Tarefas e
+oportunidades criadas pelo painel também ficam com ele. "eu" só quando a
+conta conectada é a do próprio corretor. Sem par numa conta de
+administrador, nada do Jetimob aparece e a tela avisa (ajuste nome ou e-mail
+em Configurações > Equipe). Guardado por 12 horas em `config`
+(`jetimob_usuario:<id>`) e esquecido ao reconectar.
+
 ## Padrão de atendimento
 
 `src/painel/padrao-atendimento.md` é a v0, escrita para imobiliária de praia
