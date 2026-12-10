@@ -47,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const pedido = validarPedido(body)
   if (typeof pedido === 'string') return Response.json({ error: pedido }, { status: 400 })
   try {
-    const passos = await executarRegistro(a.db, { id: a.corretor.id, email: a.corretor.email ?? null }, pedido, { telefoneCliente: a.cliente.telefone })
+    const passos = await executarRegistro(a.db, { id: a.corretor.id, email: a.corretor.email ?? null }, pedido, { telefoneCliente: a.cliente.telefone, nomeCliente: a.cliente.nome })
     return Response.json({ ok: passos.every((p) => p.ok), passos })
   } catch (err) {
     return erroJetimob(err)

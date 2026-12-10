@@ -58,3 +58,50 @@ test('validarAcao aceita só o que a tela pode mandar', () => {
 test('nota vira HTML escapado com parágrafos e quebras', () => {
   assert.equal(j.textoParaHtml('Linha 1\nLinha 2\n\n<b>R$ 500 & mais</b>'), '<p>Linha 1<br>Linha 2</p><p>&lt;b&gt;R$ 500 &amp; mais&lt;/b&gt;</p>')
 })
+
+// Caso real (10/12/2026): o WhatsApp entregou 4899427868 (sem o 9) e o
+// Jetimob guarda +5548999427868. A busca exata não achava, o painel criava
+// lead duplicado e depois não localizava o cadastro.
+const anderson = { id: 9860050, name: 'Anderson', emails: ['anderson.xoeller@gmail.com'], phones: ['+5548999427868'] }
+const homonimo = { id: 6920179, name: 'Anderson', emails: [], phones: ['+5548988330797'] }
+function jetimobFalso(pessoas) {
+  const chamadas = []
+  const ferramenta = async (nome, args) => {
+    chamadas.push(args)
+    let itens = []
+    if (args.phone) itens = pessoas.filter((p) => p.phones.includes(args.phone))
+    else if (args.search) itens = pessoas.filter((p) => p.phones.some((t) => t.includes(args.search)))
+    else if (args.email) itens = pessoas.filter((p) => p.emails.includes(args.email))
+    else if (args.name) itens = pessoas.filter((p) => p.name.toLowerCase().includes(args.name.toLowerCase()))
+    return { texto: '', erro: false, estruturado: { items: itens } }
+  }
+  return { ferramenta, chamadas }
+}
+
+test('telefone brasileiro canônico: põe o nono dígito que o WhatsApp tira', () => {
+  assert.equal(j.telefoneBr('554899427868'), '48999427868')
+  assert.equal(j.telefoneBr('4899427868'), '48999427868')
+  assert.equal(j.telefoneBr('(48) 3355-1234'), '4833551234', 'fixo fica como está')
+  assert.equal(j.telefoneE164('4899427868'), '+5548999427868')
+  assert.deepEqual(j.variantesE164('4899427868'), ['+5548999427868', '+554899427868'])
+  assert.ok(j.mesmoTelefone('4899427868', '(48) 99942-7868'))
+  assert.ok(!j.mesmoTelefone('(48) 99942-7868', '(11) 99942-7868'), 'DDD diferente não é o mesmo número')
+})
+
+test('acha a pessoa mesmo com o telefone sem o 9 e ignora homônimos', async () => {
+  const { ferramenta, chamadas } = jetimobFalso([anderson, homonimo])
+  const achadas = await j.acharPessoas(ferramenta, { nome: 'Anderson', telefone: '4899427868', email: null })
+  assert.deepEqual(achadas.map((p) => p.id), [9860050])
+  assert.equal(chamadas[0].phone, '+5548999427868')
+})
+
+test('com telefone, nome igual não basta', async () => {
+  const { ferramenta } = jetimobFalso([homonimo])
+  const achadas = await j.acharPessoas(ferramenta, { nome: 'Anderson', telefone: '4899427868', email: null })
+  assert.deepEqual(achadas, [])
+})
+
+test('pessoa pela oportunidade (formato real de oportunidades_obter)', () => {
+  assert.equal(j.idDaPessoaNaOportunidade({ opportunity: { id: 4357399, person_id: 9860050 } }), 9860050)
+  assert.equal(j.idDaPessoaNaOportunidade({}), null)
+})
