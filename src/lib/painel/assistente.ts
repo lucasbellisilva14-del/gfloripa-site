@@ -84,6 +84,32 @@ const dias = (iso: string | null | undefined, agora: number): number | null => {
 const corta = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 3).trimEnd()}...` : s)
 export const semTravessao = (s: string) => s.replace(/\s*[\u2013\u2014]\s*/g, ', ').replace(/,\s*,/g, ',')
 
+// ---- datas: tudo no calendário de Brasília ----------------------------------
+// Lembrete sem fuso (2026-12-11 ou 2026-12-11T15:00) é hora de Brasília; o
+// servidor roda em UTC. Para a I.A., toda data vai por extenso e com a
+// distância já calculada (hoje, amanhã, há 2 dias), sem nada relativo solto.
+const FUSO = 'America/Sao_Paulo'
+export const diaSP = (ms: number) => new Date(ms).toLocaleDateString('sv-SE', { timeZone: FUSO })
+const temFuso = (s: string) => /(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(s)
+
+export function diaDoLembrete(data: string): string {
+  return temFuso(data) ? diaSP(Date.parse(data)) : data.slice(0, 10)
+}
+export function horaDoLembrete(data: string): string | null {
+  if (temFuso(data)) return new Date(Date.parse(data)).toLocaleTimeString('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' })
+  return /T\d{2}:\d{2}/.test(data) ? data.slice(11, 16) : null
+}
+export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:00Z`) - Date.parse(`${de}T12:00:00Z`)) / DIA)
+export function quando(dia: string, hoje: string): string {
+  const n = diasEntre(hoje, dia)
+  return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : n < 0 ? `há ${-n} dias` : `daqui a ${n} dias`
+}
+export function porExtenso(dia: string, hora: string | null = null): string {
+  const semana = new Date(`${dia}T12:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC', weekday: 'long' })
+  return `${semana}, ${dia.slice(8, 10)}/${dia.slice(5, 7)}${hora ? ` às ${hora}` : ''}`
+}
+const dataRotulada = (dia: string, hoje: string, hora: string | null = null) => `${porExtenso(dia, hora)} (${quando(dia, hoje)})`
+
 export type DadosCarteira = {
   clientes: Cliente[]
   analises: Analise[] // mais recentes primeiro
@@ -96,6 +122,7 @@ export type DadosCarteira = {
 const PONTOS_TEMPERATURA: Record<string, number> = { muito_quente: 40, quente: 30, morno: 15, frio: 4 }
 
 export function montarItens(d: DadosCarteira): ItemCarteira[] {
+  const hojeDia = diaSP(d.agora)
   const ultimaPorCliente = new Map<string, Analise>()
   for (const a of d.analises) if (!ultimaPorCliente.has(a.cliente_id)) ultimaPorCliente.set(a.cliente_id, a)
   const itens = new Map<string, ItemCarteira>()
@@ -130,7 +157,10 @@ export function montarItens(d: DadosCarteira): ItemCarteira[] {
         .join(' · ')
     )
     if (c.resumo) item.linhas.push(`Resumo: ${corta(c.resumo, 320)}`)
-    if (a) {
+    const ultima = ultimaPorCliente.get(c.id)
+    if (a && ultima) {
+      const diaAnalise = diaSP(Date.parse(ultima.criado_em))
+      item.linhas.push(`Última análise feita em ${dataRotulada(diaAnalise, hojeDia)}. Palavras como "hoje" e "amanhã" no resumo e nos passos abaixo valem para aquela data, não para hoje.`)
       if (a.proximos_passos.length) item.linhas.push(`Próximos passos combinados: ${a.proximos_passos.slice(0, 3).join('; ')}`)
       if (a.fatos.orcamento) item.linhas.push(`Orçamento: ${a.fatos.orcamento}`)
       if (a.fatos.objecoes.length) item.linhas.push(`Objeções: ${a.fatos.objecoes.slice(0, 3).join('; ')}`)
@@ -141,22 +171,27 @@ export function montarItens(d: DadosCarteira): ItemCarteira[] {
     itens.set(item.ref, item)
   }
 
-  // lembretes pendentes
+  // lembretes pendentes, sempre com a data de Brasília por extenso
   for (const l of d.lembretes) {
     const item = l.cliente_id ? itens.get(`c:${l.cliente_id}`) : null
     if (!item) continue
-    const atraso = dias(l.data, d.agora)
-    const vencido = Date.parse(l.data) < d.agora
-    const hoje = new Date(l.data).toDateString() === new Date(d.agora).toDateString()
-    if (vencido && !hoje) {
+    const dia = diaDoLembrete(l.data)
+    const hora = horaDoLembrete(l.data)
+    const distancia = diasEntre(hojeDia, dia)
+    const quandoTxt = dataRotulada(dia, hojeDia, hora)
+    if (distancia < 0) {
       item.pontos += 25
       item.sinais.unshift(`lembrete vencido: ${l.titulo}`)
-      item.linhas.push(`Lembrete VENCIDO há ${atraso} dia(s): ${l.titulo}`)
-    } else if (hoje) {
+      item.linhas.push(`Lembrete VENCIDO, era para ${quandoTxt}: ${l.titulo}`)
+    } else if (distancia === 0) {
       item.pontos += 15
       item.sinais.unshift(`compromisso hoje: ${l.titulo}`)
-      item.linhas.push(`Lembrete para HOJE: ${l.titulo}`)
-    } else item.linhas.push(`Lembrete futuro: ${l.titulo} em ${l.data.slice(0, 10)}`)
+      item.linhas.push(`Compromisso de HOJE, ${quandoTxt}: ${l.titulo}`)
+    } else if (distancia === 1) {
+      item.pontos += 8
+      item.sinais.push(`compromisso amanhã: ${l.titulo}`)
+      item.linhas.push(`Compromisso de AMANHÃ, ${quandoTxt}: ${l.titulo}`)
+    } else item.linhas.push(`Compromisso futuro em ${quandoTxt}: ${l.titulo}`)
   }
 
   // WhatsApp com mensagens ainda não analisadas
@@ -169,7 +204,8 @@ export function montarItens(d: DadosCarteira): ItemCarteira[] {
     const recente = (dias(ch.ultima_mensagem_em, d.agora) ?? 99) <= 2
     item.pontos += recente ? 18 : 6
     if (recente) item.sinais.unshift(`${novas} mensagem(ns) nova(s) no WhatsApp`)
-    item.linhas.push(`WhatsApp: ${novas} mensagem(ns) ainda não analisada(s)${ch.ultimo_texto ? `, a última: "${corta(ch.ultimo_texto, 140)}"` : ''}`)
+    const diaMsg = ch.ultima_mensagem_em ? diaSP(Date.parse(ch.ultima_mensagem_em)) : null
+    item.linhas.push(`WhatsApp: ${novas} mensagem(ns) ainda não analisada(s)${ch.ultimo_texto ? `, a última${diaMsg ? ` (de ${dataRotulada(diaMsg, hojeDia)})` : ''}: "${corta(ch.ultimo_texto, 140)}"` : ''}`)
   }
 
   // Jetimob: oportunidades e agenda casam com o cliente do painel quando dá
@@ -219,10 +255,10 @@ export function montarItens(d: DadosCarteira): ItemCarteira[] {
       if (at.situacao === 'atrasada') {
         alvo.pontos += 12
         alvo.sinais.push(`atividade atrasada no CRM (${desc})`)
-        alvo.linhas.push(`Atividade ATRASADA no CRM desde ${at.data}: ${desc}`)
+        alvo.linhas.push(`Atividade ATRASADA no CRM, era para ${dataRotulada(at.data, hojeDia, at.hora)}: ${desc}`)
       } else {
         alvo.pontos += 10
-        alvo.linhas.push(`Atividade HOJE no CRM${at.hora ? ` às ${at.hora}` : ''}: ${desc}`)
+        alvo.linhas.push(`Atividade de HOJE no CRM, ${dataRotulada(at.data, hojeDia, at.hora)}: ${desc}`)
       }
     }
   }
@@ -340,6 +376,7 @@ Como pensar:
 - Junte o que é da mesma pessoa; nunca repita uma pessoa.
 - Seja específico: cite o imóvel, o orçamento, a objeção ou o passo combinado que está nos dados. Nada genérico como "fazer follow-up".
 - Use SOMENTE os fatos fornecidos. Não invente nomes, valores, imóveis ou datas.
+- Datas: a data de HOJE está no topo. Confie só nas datas por extenso dos itens, que já trazem entre parênteses se é hoje, amanhã ou quantos dias faltam. "Hoje" e "amanhã" dentro de resumos, passos combinados e mensagens antigas valem para a data em que foram escritos, nunca para hoje. Só diga que algo é hoje se o item disser (hoje). Na mensagem ao cliente, para compromisso que não é hoje, use o dia da semana (ex.: "nossa visita de sexta"). Se a data de um compromisso não estiver clara, peça confirmação em vez de afirmar.
 
 O que devolver:
 - resumo: 2 a 3 frases sobre o estado da carteira hoje, com números.

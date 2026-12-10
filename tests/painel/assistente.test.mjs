@@ -93,3 +93,32 @@ test('plano vence uma vez por dia, depois das 6h de Brasília', () => {
   assert.equal(a.assistenteVencido(plano, new Date('2026-12-10T10:00:00Z')), true) // 7h em SP
   assert.equal(a.assistenteVencido({ gerado_em: '2026-12-10T10:30:00Z' }, new Date('2026-12-10T18:00:00Z')), false)
 })
+
+// Caso real (10/12/2026): visita do Binho na sexta 11/12 virou "hoje". O
+// lembrete é hora de Brasília sem fuso e o servidor roda em UTC; e a análise
+// da véspera dizia "amanhã".
+test('datas no calendário de Brasília, por extenso e com a distância calculada', () => {
+  assert.equal(a.diaDoLembrete('2026-12-11T15:00'), '2026-12-11')
+  assert.equal(a.diaDoLembrete('2026-12-11T01:30:00Z'), '2026-12-10', '01:30 UTC ainda é dia 10 em Brasília')
+  assert.equal(a.horaDoLembrete('2026-12-11T15:00'), '15:00')
+  assert.equal(a.quando('2026-12-11', '2026-12-10'), 'amanhã')
+  assert.equal(a.quando('2026-12-08', '2026-12-10'), 'há 2 dias')
+  assert.equal(a.porExtenso('2026-12-11', '15:00'), 'sexta-feira, 11/12 às 15:00')
+})
+
+test('visita de sexta vista na quinta à noite (já sexta em UTC) é amanhã, não hoje', () => {
+  const quintaNoite = Date.parse('2026-12-11T02:30:00Z') // quinta 23:30 em Brasília
+  const binho = { id: 'binho', corretor_id: 1, nome: 'Binho', telefone: null, email: null, tipo: 'locatario', tipo_origem: 'ia', origem: null, temperatura: 'quente', nota_temperatura: 70, estagio: 'visita_agendada', resumo: 'Visita marcada para amanhã no sítio SI02920.', ultima_interacao: '2026-12-10T14:00:00Z', criado_em: '2026-12-01T00:00:00Z', atualizado_em: '2026-12-10T14:00:00Z' }
+  const analise = { id: 'an1', conversa_id: 'cv', cliente_id: 'binho', corretor_id: 1, modelo: 'x', tokens_entrada: 0, tokens_saida: 0, custo_usd: 0, demo: false, criado_em: '2026-12-10T14:00:00Z',
+    resultado: { proximos_passos: ['Confirmar a visita de amanhã'], fatos: { orcamento: null, objecoes: [], imoveis_citados: ['SI02920'] }, insights: [] } }
+  const lembrete = { id: 'lv', cliente_id: 'binho', corretor_id: 1, titulo: 'Visita ao sítio SI02920', descricao: null, data: '2026-12-11T15:00', status: 'pendente', origem: 'ia', analise_id: 'an1', criado_em: '2026-12-10T14:00:00Z', atualizado_em: '2026-12-10T14:00:00Z' }
+  const [item] = a.montarItens({ clientes: [binho], analises: [analise], lembretes: [lembrete], chats: [], jetimob: null, agora: quintaNoite })
+  const texto = item.linhas.join('\n')
+  assert.ok(!item.sinais.some((s) => s.startsWith('compromisso hoje')))
+  assert.ok(texto.includes('Compromisso de AMANHÃ, sexta-feira, 11/12 às 15:00 (amanhã): Visita ao sítio SI02920'))
+  assert.ok(texto.includes('Última análise feita em quinta-feira, 10/12 (hoje)'))
+  // na sexta de manhã, aí sim é hoje
+  const [sexta] = a.montarItens({ clientes: [binho], analises: [analise], lembretes: [lembrete], chats: [], jetimob: null, agora: Date.parse('2026-12-11T12:00:00Z') })
+  assert.ok(sexta.sinais[0].startsWith('compromisso hoje'))
+  assert.ok(sexta.linhas.join('\n').includes('Última análise feita em quinta-feira, 10/12 (ontem)'))
+})
