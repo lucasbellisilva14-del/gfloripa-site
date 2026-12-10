@@ -7,6 +7,7 @@
 import type { PainelDb } from './db'
 import type { Analise, Cliente, Estagio, TipoCliente } from './tipos'
 import { usarFerramentas } from './jetimob-mcp'
+import { valorDoOrcamento } from './orcamento'
 import { buscarNoJetimob, lerJson, mesmoTelefone, telefoneE164, textoParaHtml, type BuscaJetimob, type FunilJetimob, type OportunidadeJetimob } from './jetimob-acoes'
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -57,26 +58,6 @@ export function etapaSugerida(funil: FunilJetimob, estagio: Estagio): number | n
   return null
 }
 
-// Valor máximo em reais a partir do orçamento escrito ("até 800 mil",
-// "R$ 1,2 milhão", "750.000"). Sem número claro, null.
-export function valorDoOrcamento(texto: string | null): number | null {
-  if (!texto) return null
-  const t = semAcento(texto).replace(/r\$\s*/g, '')
-  const numeros = [...t.matchAll(/(\d+(?:[.,]\d+)*)\s*(milhoes|milhao|mi\b|mil|k\b)?/g)]
-    .map((m) => {
-      const bruto = m[1]
-      const escala = m[2]
-      let n: number
-      if (escala) n = Number(bruto.replace(/\./g, '').replace(',', '.'))
-      else n = Number(bruto.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'))
-      if (!Number.isFinite(n)) return 0
-      if (escala === 'mil' || escala === 'k') n *= 1_000
-      else if (escala && escala.startsWith('mi')) n *= 1_000_000
-      return n
-    })
-    .filter((n) => n >= 10_000)
-  return numeros.length ? Math.round(Math.max(...numeros)) : null
-}
 
 const hojeSP = (agora: Date) => agora.toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' })
 
@@ -402,3 +383,5 @@ export async function prepararPlano(db: PainelDb, corretorId: number, analise: A
   ])
   return montarPlano({ analise, cliente: { ...cliente, telefone, email }, busca, origens })
 }
+
+export { valorDoOrcamento }
