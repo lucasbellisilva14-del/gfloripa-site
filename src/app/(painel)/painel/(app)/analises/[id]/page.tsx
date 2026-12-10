@@ -5,6 +5,8 @@ import { getCorretorLogado } from '@/lib/painel/sessao'
 import { getDb } from '@/lib/painel/db'
 import { envioJetimobHabilitado } from '@/lib/painel/jetimob-escrita'
 import { formatarData } from '@/lib/painel/formato'
+import RetornoImovel from '@/components/painel/RetornoImovel'
+import { textoRetornoImovel } from '@/lib/painel/jetimob-imovel'
 
 export default async function AnalisePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -35,6 +37,13 @@ export default async function AnalisePage({ params }: { params: Promise<{ id: st
         envioJetimob={envioJetimobHabilitado() && !somenteLeitura}
         lembretesCriados={lembretes.filter((l) => l.analise_id === analise.id).map((l) => ({ titulo: l.titulo, data: l.data }))}
       />
+      {!somenteLeitura && analise.resultado.fatos.imoveis_citados.length > 0 && (
+        <RetornoImovel
+          analiseId={analise.id}
+          codigos={analise.resultado.fatos.imoveis_citados}
+          textoSugerido={textoRetornoImovel(analise.resultado, cliente?.nome ?? 'cliente', (conversa?.data_conversa ?? analise.criado_em).slice(0, 10), conversa?.origem ?? null)}
+        />
+      )}
       {conversa && (
         <details className="p-card" style={{ marginTop: 16 }}>
           <summary style={{ cursor: 'pointer', fontWeight: 500 }}>Conversa original{conversa.nome_arquivo ? ` (${conversa.nome_arquivo})` : ''}</summary>

@@ -7,6 +7,7 @@ import { obterRelatorioGuardado } from '@/lib/painel/relatorio-equipe'
 import { iaDisponivel } from '@/lib/painel/analise'
 import RelatorioEquipe from '@/components/painel/RelatorioEquipe'
 import MetasEquipe from '@/components/painel/MetasEquipe'
+import EquipeJetimob from '@/components/painel/EquipeJetimob'
 import { NaMeta, Variacao } from '@/components/painel/Variacao'
 import { obterMetas } from '@/lib/painel/metas-e-modelo'
 import { TemperaturaBadge, EstagioBadge, TipoBadge } from '@/components/painel/Badges'
@@ -108,6 +109,8 @@ export default async function EquipePage({ searchParams }: { searchParams: Promi
           </tbody>
         </table>
       </section>
+
+      <EquipeJetimob />
 
       <section className="p-card" style={{ marginBottom: 16 }}>
         <div className="p-card-head"><h2>Metas da semana</h2><span className="p-small p-muted">por corretor, contando os últimos 7 dias</span></div>
