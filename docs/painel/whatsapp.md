@@ -47,6 +47,13 @@ dos últimos 15 dias (`HISTORICO_DIAS`); o painel ignora o que já tinha pelo id
 da mensagem. É assim que se recupera o que ficou de fora quando a sessão parou
 de receber.
 
+**Biblioteca.** A ponte usa a Baileys 7 desde 10/12/2026 (antes, 6.7.24, que
+virou a linha antiga). A 7 entende o endereçamento novo do WhatsApp, em que a
+pessoa pode vir por um id oculto (`@lid`) em vez do número: a ponte troca pelo
+número (que vem junto, ou pela tabela de correspondência da sessão) para a
+mesma pessoa não virar duas conversas, e o painel não trata id oculto como
+telefone.
+
 **Conectado e mudo.** De 30/11 a 10/12/2026 o WhatsApp deixou de entregar
 mensagens à ponte sem derrubar a conexão: a tela dizia "Conectado" e nada
 entrava. Três defesas desde então:

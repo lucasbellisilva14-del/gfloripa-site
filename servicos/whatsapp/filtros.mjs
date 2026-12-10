@@ -76,8 +76,26 @@ export function nomeDaConversa(m, nomeContato) {
   return m?.pushName ?? null
 }
 
+// Endereço da conversa pelo número de telefone sempre que possível. Desde a
+// Baileys 7 o WhatsApp pode identificar a pessoa por um id oculto (@lid) em
+// vez do número; o número vem em remoteJidAlt. Sem trocar, a mesma pessoa
+// viraria duas conversas no painel, uma delas sem telefone.
+export function semAparelho(jid) {
+  // "5548999990000:12@s.whatsapp.net" -> "5548999990000@s.whatsapp.net"
+  if (typeof jid !== 'string') return jid
+  const [usuario, dominio] = jid.split('@')
+  return dominio ? `${usuario.split(':')[0]}@${dominio}` : jid
+}
+
+export function chatDaMensagem(key) {
+  const jid = key?.remoteJid
+  const alt = key?.remoteJidAlt
+  if (typeof jid === 'string' && jid.endsWith('@lid') && typeof alt === 'string' && alt.endsWith('@s.whatsapp.net')) return semAparelho(alt)
+  return jid
+}
+
 export function prepararMensagem(m, { janelaDias = JANELA_DIAS_PADRAO, agora = Date.now(), nomeContato = null } = {}) {
-  const jid = m?.key?.remoteJid
+  const jid = chatDaMensagem(m?.key)
   if (!ehConversaDePessoa(jid)) return { recusa: 'nao e conversa de pessoa' }
   const bruto = textoDaMensagem(m)
   if (!bruto) return { recusa: 'sem texto' }

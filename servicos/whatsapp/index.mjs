@@ -41,7 +41,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import QRCode from 'qrcode'
-import { JANELA_DIAS_PADRAO, ehConversaDePessoa, prepararMensagem, silencioSuspeito, tipoAceito } from './filtros.mjs'
+import { JANELA_DIAS_PADRAO, chatDaMensagem, ehConversaDePessoa, prepararMensagem, semAparelho, silencioSuspeito, tipoAceito } from './filtros.mjs'
 
 const PAINEL_URL = (process.env.PAINEL_URL ?? '').replace(/\/$/, '')
 const TOKEN = process.env.PAINEL_WHATSAPP_TOKEN ?? ''
@@ -219,11 +219,14 @@ async function gravarContatosEnviados() {
 
 function registrarContatos(lista) {
   for (const c of lista ?? []) {
-    const jid = c?.id
+    // Baileys 7: o contato pode vir pelo id oculto (@lid) com o número à parte
+    const porNumero = typeof c?.phoneNumber === 'string' && c.phoneNumber.endsWith('@s.whatsapp.net') ? semAparelho(c.phoneNumber) : null
+    const jid = porNumero ?? c?.id
     if (!ehConversaDePessoa(jid)) continue
     const nome = (c.name ?? c.notify ?? c.verifiedName ?? '').trim()
     if (!nome) continue
     nomesContatos.set(jid, nome)
+    if (c.id && c.id !== jid) nomesContatos.set(c.id, nome)
     if (contatosEnviados.get(jid) === nome) continue // o painel já sabe
     contatosPendentes.set(jid, nome)
   }
@@ -396,8 +399,11 @@ async function conectar() {
     registrarContatos(contacts)
     // histórico recente que o WhatsApp manda ao parear: recupera o que não
     // entrou enquanto a sessão estava muda (o painel ignora repetidas pelo id)
-    const aceitas = processarLote(messages ?? [], 'historico', HISTORICO_DIAS)
-    diag.historico += aceitas
+    processarLote(s, messages ?? [], 'historico', HISTORICO_DIAS)
+      .then((aceitas) => {
+        diag.historico += aceitas
+      })
+      .catch((err) => registrarErro(`histórico: ${err.message}`))
   })
 
   s.ev.on('messages.upsert', ({ messages, type }) => {
@@ -406,18 +412,32 @@ async function conectar() {
     diag.ultima_vista_em = new Date().toISOString()
     ultimaVistaMs = Date.now()
     if (!tipoAceito(type)) return
-    processarLote(messages, type, JANELA_DIAS)
+    processarLote(s, messages, type, JANELA_DIAS).catch((err) => registrarErro(`lote: ${err.message}`))
   })
 }
 
 const STUB_CIPHERTEXT = 2 // WAMessageStubType.CIPHERTEXT: não deu para decifrar
 
-function processarLote(messages, tipo, janelaDias) {
+// Conversa identificada só pelo id oculto (@lid) e sem o número junto:
+// consulta a tabela de correspondência que a Baileys mantém na sessão.
+async function completarNumero(s, m) {
+  const key = m?.key
+  if (!key?.remoteJid?.endsWith('@lid') || key.remoteJidAlt) return
+  try {
+    const pn = await s.signalRepository?.lidMapping?.getPNForLID(key.remoteJid)
+    if (pn) key.remoteJidAlt = semAparelho(pn)
+  } catch {
+    // sem correspondência: fica pelo id oculto
+  }
+}
+
+async function processarLote(s, messages, tipo, janelaDias) {
   let aceitas = 0
   const recusas = {}
   for (const m of messages) {
     if (m?.messageStubType === STUB_CIPHERTEXT && !m.message) diag.nao_decifradas++
-    const r = prepararMensagem(m, { janelaDias, nomeContato: nomesContatos.get(m?.key?.remoteJid) ?? null })
+    await completarNumero(s, m)
+    const r = prepararMensagem(m, { janelaDias, nomeContato: nomesContatos.get(chatDaMensagem(m?.key)) ?? nomesContatos.get(m?.key?.remoteJid) ?? null })
     if (r.recusa) {
       recusas[r.recusa] = (recusas[r.recusa] ?? 0) + 1
       continue

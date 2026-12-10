@@ -134,3 +134,16 @@ test('vigia de silêncio: reconecta só em horário comercial, depois do limite 
   assert.equal(silencioSuspeito({ ...base, ultimaReconexaoMs: 98 * H }), false)
   assert.equal(silencioSuspeito({ ...base, ultimaReconexaoMs: 95 * H }), true)
 })
+
+test('Baileys 7: conversa pelo id oculto (@lid) usa o número quando vem junto', async () => {
+  const { chatDaMensagem, semAparelho, prepararMensagem } = await import('../../servicos/whatsapp/filtros.mjs')
+  const { telefoneDoChat } = await import('../../src/lib/painel/db.ts')
+  assert.equal(semAparelho('5548999990000:12@s.whatsapp.net'), '5548999990000@s.whatsapp.net')
+  assert.equal(chatDaMensagem({ remoteJid: '123456789@lid', remoteJidAlt: '5548999990000@s.whatsapp.net' }), '5548999990000@s.whatsapp.net')
+  assert.equal(chatDaMensagem({ remoteJid: '123456789@lid' }), '123456789@lid')
+  assert.equal(chatDaMensagem({ remoteJid: '5548999990000@s.whatsapp.net', remoteJidAlt: '1@lid' }), '5548999990000@s.whatsapp.net')
+  const r = prepararMensagem({ key: { remoteJid: '123456789@lid', remoteJidAlt: '5548999990000@s.whatsapp.net', id: 'X1', fromMe: false }, message: { conversation: 'Oi' }, messageTimestamp: Math.floor(Date.now() / 1000), pushName: 'Ana' })
+  assert.equal(r.mensagem.wa_chat_id, '5548999990000@s.whatsapp.net')
+  assert.equal(telefoneDoChat('5548999990000@s.whatsapp.net'), '48999990000')
+  assert.equal(telefoneDoChat('123456789@lid'), null)
+})
