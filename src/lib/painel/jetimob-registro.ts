@@ -8,7 +8,7 @@ import type { PainelDb } from './db'
 import type { Analise, Cliente, Estagio, TipoCliente } from './tipos'
 import { usarFerramentas } from './jetimob-mcp'
 import { valorDoOrcamento } from './orcamento'
-import { buscarNoJetimob, lerJson, mesmoTelefone, telefoneE164, textoParaHtml, type BuscaJetimob, type FunilJetimob, type OportunidadeJetimob } from './jetimob-acoes'
+import { acharPessoas, buscarNoJetimob, lerJson, mesmoTelefone, telefoneBr, telefoneE164, textoParaHtml, type BuscaJetimob, type FunilJetimob, type OportunidadeJetimob } from './jetimob-acoes'
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
@@ -109,7 +109,11 @@ export function montarPlano(entrada: {
   const r = analise.resultado
   const hoje = hojeSP(entrada.agora ?? new Date())
   const avisos: string[] = []
-  const funil = funilSugerido(busca.funis, r.tipo_cliente)
+  // se o cliente já tem oportunidade aberta num funil do mesmo tipo de
+  // contrato, é nela que o registro entra (não abre outra em outro funil)
+  const sugerido = funilSugerido(busca.funis, r.tipo_cliente)
+  const jaAberta = busca.oportunidades.find((o) => !sugerido || o.funil.contrato === sugerido.contrato)
+  const funil = (jaAberta && busca.funis.find((f) => f.id === jaAberta.funil.id)) || sugerido
   const pessoa = busca.pessoas[0] ? { id: busca.pessoas[0].id, nome: busca.pessoas[0].nome } : null
   if (busca.pessoas.length > 1) avisos.push(`Há ${busca.pessoas.length} cadastros parecidos no Jetimob; usaremos ${busca.pessoas[0].nome} (#${busca.pessoas[0].id}).`)
   const telefone = cliente.telefone ?? r.fatos.contato.telefone
@@ -229,64 +233,70 @@ export function acharId(obj: unknown, chaves = ['id', 'opportunityId', 'opportun
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const semAcentoMinusculo = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
 
 export async function executarRegistro(
   db: PainelDb,
   corretor: { id: number; email: string | null },
   pedido: PedidoRegistro,
-  contexto: { telefoneCliente: string | null }
+  contexto: { telefoneCliente: string | null; nomeCliente?: string | null }
 ): Promise<PassoRegistro[]> {
   const passos: PassoRegistro[] = []
   const registrar = (passo: string, ok: boolean, detalhe: string) => passos.push({ passo, ok, detalhe })
 
-  // 1. cadastro pela API de leads (o MCP não cria pessoa)
-  if (!pedido.person_id && pedido.cadastrar) {
-    try {
-      // import tardio: o módulo do site usa next/cache, que só existe no servidor
-      const { createLead } = await import('@/lib/jetimob')
-      await createLead({
-        full_name: pedido.cadastrar.nome,
-        email: pedido.cadastrar.email ?? `${pedido.cadastrar.telefone.replace(/\D/g, '')}@sem-email.nagamboa.local`,
-        phone: pedido.cadastrar.telefone,
-        responsible: corretor.email ?? undefined,
-        subject: 'Painel do Corretor: novo atendimento',
-        message: 'Cadastro criado pelo Painel do Corretor a partir da análise do atendimento.',
-        source: 'Painel do Corretor',
-        origem_id: pedido.cadastrar.origem_id ?? undefined,
-      })
-      registrar('Cadastro do cliente', true, 'Lead criado no Jetimob.')
-    } catch (err) {
-      registrar('Cadastro do cliente', false, (err as Error).message)
-      return passos
-    }
-  }
-
   await usarFerramentas(db, corretor.id, async (ferramenta) => {
-    // acha a pessoa recém-criada (o Jetimob leva alguns segundos)
+    // 1. cadastro. Antes de criar, procura de novo (telefone com e sem o 9,
+    // final do número, e-mail): lead duplicado no CRM é pior que lead nenhum.
     let personId = pedido.person_id
     if (!personId && pedido.cadastrar) {
-      const e164 = telefoneE164(pedido.cadastrar.telefone)
-      for (let i = 0; i < 4 && !personId; i++) {
-        await espera(i === 0 ? 1500 : 2500)
-        const r = await ferramenta('pessoas_listar', { phone: e164, per_page: 3 })
-        const itens = ((lerJson(r) as { items?: { id: number }[] } | null)?.items ?? [])
-        personId = itens[0]?.id ?? null
+      const quem = { nome: pedido.cadastrar.nome, telefone: pedido.cadastrar.telefone, email: pedido.cadastrar.email }
+      const existentes = await acharPessoas(ferramenta, quem)
+      if (existentes[0]) {
+        personId = existentes[0].id
+        registrar('Cadastro do cliente', true, `Já existia no Jetimob: ${existentes[0].nome} (#${personId}). Nada foi duplicado.`)
+      } else {
+        try {
+          // import tardio: o módulo do site usa next/cache, que só existe no servidor
+          const { createLead } = await import('@/lib/jetimob')
+          await createLead({
+            full_name: pedido.cadastrar.nome,
+            email: pedido.cadastrar.email ?? `${telefoneBr(pedido.cadastrar.telefone)}@sem-email.nagamboa.local`,
+            phone: telefoneBr(pedido.cadastrar.telefone),
+            responsible: corretor.email ?? undefined,
+            subject: 'Painel do Corretor: novo atendimento',
+            message: 'Cadastro criado pelo Painel do Corretor a partir da análise do atendimento.',
+            source: 'Painel do Corretor',
+            origem_id: pedido.cadastrar.origem_id ?? undefined,
+          })
+          registrar('Cadastro do cliente', true, 'Lead criado no Jetimob.')
+        } catch (err) {
+          registrar('Cadastro do cliente', false, (err as Error).message)
+          return
+        }
+        // o Jetimob leva alguns segundos para transformar o lead em pessoa
+        for (let i = 0; i < 6 && !personId; i++) {
+          await espera(i === 0 ? 2000 : 3000)
+          personId = (await acharPessoas(ferramenta, quem))[0]?.id ?? null
+        }
+        if (!personId) {
+          registrar('Localizar cadastro', false, 'O lead foi criado, mas o Jetimob ainda não liberou o cadastro. Clique em "Preparar de novo" em um minuto: ele será encontrado e nada será duplicado.')
+          return
+        }
+        registrar('Localizar cadastro', true, `Pessoa #${personId}.`)
       }
-      if (!personId) {
-        registrar('Localizar cadastro', false, 'O lead foi criado, mas o cadastro ainda não apareceu no Jetimob. Tente de novo em um minuto (não vai duplicar).')
-        return
-      }
-      registrar('Localizar cadastro', true, `Pessoa #${personId}.`)
     }
 
     // 2. oportunidade aberta no funil escolhido, ou uma nova
     let oportunidadeId: number | null = null
     let etapaAtual: number | null = null
-    const lista = await ferramenta('oportunidades_listar', { funil: String(pedido.funil_id), status: 'abertas', busca: (pedido.cadastrar?.nome ?? '').split(/\s+/)[0] || undefined })
-    const colunas = ((lerJson(lista) as { columns?: { stepId: number; items?: { opportunityId: number; phone?: string | null }[] }[] } | null)?.columns ?? [])
+    const nome = pedido.cadastrar?.nome ?? contexto.nomeCliente ?? ''
+    const primeiroNome = nome.trim().split(/\s+/)[0] ?? ''
+    const lista = await ferramenta('oportunidades_listar', { funil: String(pedido.funil_id), status: 'abertas', ...(primeiroNome.length >= 3 ? { busca: primeiroNome } : {}) })
+    const colunas = ((lerJson(lista) as { columns?: { stepId: number; items?: { opportunityId: number; name?: string; phone?: string | null }[] }[] } | null)?.columns ?? [])
     const telefone = pedido.cadastrar?.telefone ?? contexto.telefoneCliente
+    const ordem = colunas.map((c) => c.stepId)
     for (const c of colunas) {
-      const achada = (c.items ?? []).find((it) => telefone && mesmoTelefone(it.phone, telefone))
+      const achada = (c.items ?? []).find((it) => (telefone ? mesmoTelefone(it.phone, telefone) : semAcentoMinusculo(it.name ?? '') === semAcentoMinusculo(nome)))
       if (achada) {
         oportunidadeId = achada.opportunityId
         etapaAtual = c.stepId
@@ -310,7 +320,10 @@ export async function executarRegistro(
       }
     } else {
       registrar('Oportunidade', true, `Já existia (#${oportunidadeId}).`)
-      if (pedido.etapa_id && etapaAtual !== pedido.etapa_id) {
+      // só avança: a análise não puxa para trás quem já está mais adiante no funil
+      const atras = etapaAtual !== null && pedido.etapa_id !== null && ordem.indexOf(pedido.etapa_id) >= 0 && ordem.indexOf(pedido.etapa_id) < ordem.indexOf(etapaAtual)
+      if (atras) registrar('Etapa do funil', true, 'Mantida: a oportunidade já está numa etapa mais adiante.')
+      else if (pedido.etapa_id && etapaAtual !== pedido.etapa_id) {
         const r = await ferramenta('oportunidades_mover_etapa', { opportunity_id: oportunidadeId, new_step_id: pedido.etapa_id })
         registrar('Etapa do funil', !r.erro, r.erro ? r.texto.slice(0, 300) : 'Etapa atualizada.')
       }
