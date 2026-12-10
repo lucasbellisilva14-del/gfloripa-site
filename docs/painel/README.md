@@ -23,7 +23,7 @@ Funciona em três situações, sem quebrar o site público em nenhuma delas:
 | `/painel` | Dashboard: leads por temperatura, lembretes de hoje e atrasados, análises na semana, clientes ordenados por temperatura, últimas análises. | `capturas/02-dashboard.png`, `08-dashboard-escuro.png` |
 | `/painel/whatsapp` | Ponte com o WhatsApp: código QR, status da conexão e conversas capturadas, com botão para analisar cada uma. Somente leitura, nunca envia. Ver `whatsapp.md`. | `capturas/10-whatsapp.png`, `11-whatsapp-analise.png` |
 | `/painel/analisar` | Formulário com texto colado e/ou até 10 arquivos (prints PNG e JPG, .txt do WhatsApp, .zip da exportação com mídia, .pdf, .md, .docx; 4 MB no total), mais nome, telefone, código do imóvel, tipo e data. Aceita arrastar e colar com Ctrl+V. Resultado em cards com botão copiar e "criar lembrete". | `capturas/03-analise.png`, `12-analisar-arquivos.png` |
-| `/painel/clientes` e `/painel/clientes/[id]` | Lista da carteira; página do cliente com fatos consolidados, evolução da temperatura, imóveis de interesse (dados do Jetimob quando há chave), lembretes, linha do tempo e edição da ficha (nome, telefone, e-mail, tipo; o tipo editado fica fixado). | `capturas/04-cliente.png` |
+| `/painel/clientes` e `/painel/clientes/[id]` | Lista da carteira; página do cliente com fatos consolidados, evolução da temperatura, imóveis de interesse (dados do Jetimob quando há chave), lembretes, linha do tempo e edição da ficha (nome, telefone, e-mail, tipo; o tipo editado fica fixado). Card **Jetimob** (com o Jetimob conectado em Configurações): acha a pessoa e as oportunidades abertas e, a cada clique confirmado, registra nota, cria tarefa na agenda do corretor ou muda a etapa do funil. | `capturas/04-cliente.png` |
 | `/painel/analises/[id]` | Uma análise salva, com a conversa original. | |
 | `/painel/lembretes` | Atrasados, hoje, próximos, concluídos; criação manual. | `capturas/05-lembretes.png` |
 | `/painel/imoveis` | Imóveis do corretor logado (`getAllProperties` filtrado por `id_corretor`) com busca. | `capturas/06-imoveis.png` |
@@ -66,6 +66,8 @@ src/lib/painel/
   zip.ts                             leitor mínimo de .zip (exportação do WhatsApp e .docx)
   imoveis.ts                         imóveis do corretor (Jetimob ou demo)
   jetimob-escrita.ts                 camada de escrita no Jetimob (ver jetimob-api.md)
+  jetimob-acoes.ts                   card Jetimob da ficha: acha pessoa e oportunidades
+                                     pelo MCP e registra nota, tarefa e etapa
   demo.ts, formato.ts, tipos.ts
 src/painel/padrao-atendimento.md     treinamento da I.A. (v0, pontos REVISAR)
 src/components/painel/*              componentes de interface
