@@ -1,5 +1,6 @@
 'use client'
 
+import RegistrarJetimob from './RegistrarJetimob'
 import { useState } from 'react'
 import Link from 'next/link'
 import type { Analise, AnaliseResultado } from '@/lib/painel/tipos'
@@ -233,7 +234,8 @@ export default function AnaliseResultadoView({ analise, clienteNome, envioJetimo
           </div>
         </div>
         <p className="p-pre">{r.texto_jetimob}</p>
-        {!envioJetimob && <p className="p-muted p-small" style={{ marginTop: 8 }}>Cole no histórico do lead no Jetimob, ou use o card Jetimob na ficha do cliente para registrar direto (precisa do Jetimob conectado em Configurações).</p>}
+        {!envioJetimob && <p className="p-muted p-small" style={{ marginTop: 8 }}>Copie e cole no histórico do lead, ou registre direto abaixo (precisa do Jetimob conectado em Configurações).</p>}
+        {!somenteLeitura && <RegistrarJetimob analiseId={analise.id} />}
       </section>
 
       <section className="p-card">
