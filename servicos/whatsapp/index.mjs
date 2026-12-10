@@ -41,7 +41,7 @@ import makeWASocket, {
 } from '@whiskeysockets/baileys'
 import pino from 'pino'
 import QRCode from 'qrcode'
-import { JANELA_DIAS_PADRAO, ehConversaDePessoa, prepararMensagem, tipoAceito } from './filtros.mjs'
+import { JANELA_DIAS_PADRAO, ehConversaDePessoa, prepararMensagem, silencioSuspeito, tipoAceito } from './filtros.mjs'
 
 const PAINEL_URL = (process.env.PAINEL_URL ?? '').replace(/\/$/, '')
 const TOKEN = process.env.PAINEL_WHATSAPP_TOKEN ?? ''
@@ -68,6 +68,13 @@ const SESSAO_PERSISTENTE = Boolean(process.env.SESSAO_DIR || VOLUME)
 const INTERVALO_COMANDO_ATENTO_MS = 1500
 const JANELA_ATENTA_MS = 2 * 60 * 1000
 const JANELA_DIAS = Number(process.env.JANELA_DIAS ?? JANELA_DIAS_PADRAO)
+// Histórico que o WhatsApp manda ao parear: aproveitado até este limite, para
+// recuperar o que ficou de fora quando a sessão parou de receber.
+const HISTORICO_DIAS = Number(process.env.HISTORICO_DIAS ?? 15)
+// Conectado e sem ver nenhuma mensagem por este tempo, em horário comercial:
+// a ponte reconecta sozinha (o WhatsApp às vezes para de entregar a um
+// aparelho vinculado sem derrubar a conexão; foi o que houve de 30/11 a 10/12).
+const SILENCIO_MS = Number(process.env.SILENCIO_HORAS ?? 4) * 60 * 60 * 1000
 // A hospedagem informa o commit em execução; é como a tela sabe se o deploy
 // novo já está no ar.
 const VERSAO = (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.COMMIT_SHA ?? process.env.SOURCE_VERSION ?? 'local').slice(0, 7)
@@ -91,6 +98,9 @@ const diag = {
   falhas_envio: 0,
   ultima_vista_em: null,
   ultimo_erro: null,
+  historico: 0, // mensagens recuperadas do histórico ao parear
+  nao_decifradas: 0, // chegaram sem conteúdo legível: sinal de sessão dessincronizada
+  reconexoes_silencio: 0,
 }
 
 function registrarErro(msg) {
@@ -337,6 +347,7 @@ async function conectar() {
 
     if (connection === 'open') {
       quedasSeguidas = 0
+      conectadoEmMs = Date.now()
       meuNome = (s.user?.name ?? '').trim() || meuNome
       const numero = (s.user?.id ?? '').split(':')[0].split('@')[0]
       diga(`conectado como ${numero} | versão ${VERSAO} | janela de ${JANELA_DIAS} dia(s) | painel: ${PAINEL_URL}`)
@@ -380,35 +391,72 @@ async function conectar() {
   s.ev.on('contacts.update', (lista) => {
     if (socket === s) registrarContatos(lista)
   })
-  s.ev.on('messaging-history.set', ({ contacts }) => {
-    if (socket === s) registrarContatos(contacts)
+  s.ev.on('messaging-history.set', ({ contacts, messages }) => {
+    if (socket !== s) return
+    registrarContatos(contacts)
+    // histórico recente que o WhatsApp manda ao parear: recupera o que não
+    // entrou enquanto a sessão estava muda (o painel ignora repetidas pelo id)
+    const aceitas = processarLote(messages ?? [], 'historico', HISTORICO_DIAS)
+    diag.historico += aceitas
   })
 
   s.ev.on('messages.upsert', ({ messages, type }) => {
     if (socket !== s) return
     diag.vistas += messages.length
     diag.ultima_vista_em = new Date().toISOString()
+    ultimaVistaMs = Date.now()
     if (!tipoAceito(type)) return
-    let aceitas = 0
-    const recusas = {}
-    for (const m of messages) {
-      const r = prepararMensagem(m, { janelaDias: JANELA_DIAS, nomeContato: nomesContatos.get(m?.key?.remoteJid) ?? null })
-      if (r.recusa) {
-        recusas[r.recusa] = (recusas[r.recusa] ?? 0) + 1
-        continue
-      }
-      fila.push(r.mensagem)
-      aceitas++
-    }
-    diag.aceitas += aceitas
-    if (aceitas || Object.keys(recusas).length) {
-      const detalhe = Object.entries(recusas)
-        .map(([motivo, n]) => `${n} ${motivo}`)
-        .join(', ')
-      diga(`lote ${type}: ${aceitas} aceita(s)${detalhe ? `, ignorada(s): ${detalhe}` : ''}`)
-    }
-    if (fila.length >= 50) escoarFila()
+    processarLote(messages, type, JANELA_DIAS)
   })
+}
+
+const STUB_CIPHERTEXT = 2 // WAMessageStubType.CIPHERTEXT: não deu para decifrar
+
+function processarLote(messages, tipo, janelaDias) {
+  let aceitas = 0
+  const recusas = {}
+  for (const m of messages) {
+    if (m?.messageStubType === STUB_CIPHERTEXT && !m.message) diag.nao_decifradas++
+    const r = prepararMensagem(m, { janelaDias, nomeContato: nomesContatos.get(m?.key?.remoteJid) ?? null })
+    if (r.recusa) {
+      recusas[r.recusa] = (recusas[r.recusa] ?? 0) + 1
+      continue
+    }
+    fila.push(r.mensagem)
+    aceitas++
+  }
+  diag.aceitas += aceitas
+  if (aceitas || Object.keys(recusas).length) {
+    const detalhe = Object.entries(recusas)
+      .map(([motivo, n]) => `${n} ${motivo}`)
+      .join(', ')
+    diga(`lote ${tipo}: ${aceitas} aceita(s)${detalhe ? `, ignorada(s): ${detalhe}` : ''}`)
+  }
+  if (fila.length >= 50) escoarFila()
+  return aceitas
+}
+
+// --- vigia de silêncio ---------------------------------------------------------
+
+let ultimaVistaMs = 0
+let conectadoEmMs = 0
+let ultimaReconexaoSilencioMs = 0
+
+function vigiarSilencio() {
+  if (encerrando || !socket?.user || !conectadoEmMs) return
+  const agoraMs = Date.now()
+  const hora = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hour12: false, timeZone: 'America/Sao_Paulo' }).format(new Date()))
+  if (silencioSuspeito({ agoraMs, conectadoEmMs, ultimaVistaMs, ultimaReconexaoMs: ultimaReconexaoSilencioMs, silencioMs: SILENCIO_MS, hora })) {
+    ultimaReconexaoSilencioMs = agoraMs
+    diag.reconexoes_silencio++
+    const horas = Math.round((agoraMs - Math.max(ultimaVistaMs, conectadoEmMs)) / 3_600_000)
+    diga(`nenhuma mensagem há ${horas} h com a conexão aberta: reconectando para destravar`)
+    registrarErro(`silêncio de ${horas} h: reconexão automática`)
+    conectar().catch((err) => {
+      registrarErro(`reconectar após silêncio: ${err.message}`)
+      agendarReconexao(10000)
+    })
+  }
 }
 
 // --- comandos --------------------------------------------------------------
@@ -555,6 +603,7 @@ async function iniciar() {
   await conferirPainel()
   await carregarContatosEnviados()
   setInterval(() => publicarEstado({ status: estadoAtual() }), INTERVALO_PULSO_MS)
+  setInterval(vigiarSilencio, 10 * 60 * 1000)
   consultarFilaDeComandos()
   await conectar()
 }

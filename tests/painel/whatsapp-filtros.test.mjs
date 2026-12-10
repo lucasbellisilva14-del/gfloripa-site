@@ -121,3 +121,16 @@ test('Meta AI fica de fora e texto longo é cortado', async () => {
   assert.ok(r.mensagem.texto.length <= MAX_TEXTO + 10)
   assert.ok(r.mensagem.texto.endsWith('[...]'))
 })
+
+test('vigia de silêncio: reconecta só em horário comercial, depois do limite e sem ciclo', async () => {
+  const { silencioSuspeito } = await import('../../servicos/whatsapp/filtros.mjs')
+  const H = 3600_000
+  const base = { agoraMs: 100 * H, conectadoEmMs: 90 * H, ultimaVistaMs: 0, ultimaReconexaoMs: 0, silencioMs: 4 * H, hora: 14 }
+  assert.equal(silencioSuspeito(base), true)
+  assert.equal(silencioSuspeito({ ...base, hora: 23 }), false)
+  assert.equal(silencioSuspeito({ ...base, hora: 7 }), false)
+  assert.equal(silencioSuspeito({ ...base, ultimaVistaMs: 98 * H }), false)
+  assert.equal(silencioSuspeito({ ...base, conectadoEmMs: 97 * H }), false)
+  assert.equal(silencioSuspeito({ ...base, ultimaReconexaoMs: 98 * H }), false)
+  assert.equal(silencioSuspeito({ ...base, ultimaReconexaoMs: 95 * H }), true)
+})

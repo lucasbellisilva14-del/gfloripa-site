@@ -272,6 +272,9 @@ export type DiagnosticoWhatsapp = {
   painel_url: string | null
   // false = sessão em disco sem volume: não sobrevive a reinícios do serviço
   sessao_persistente?: boolean | null
+  historico?: number // recuperadas do histórico ao parear
+  nao_decifradas?: number // chegaram ilegíveis: sinal de sessão dessincronizada
+  reconexoes_silencio?: number // reconexões automáticas por silêncio
 }
 
 export type EstadoWhatsapp = {

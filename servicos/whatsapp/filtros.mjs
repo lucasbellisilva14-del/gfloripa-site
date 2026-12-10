@@ -97,3 +97,15 @@ export function prepararMensagem(m, { janelaDias = JANELA_DIAS_PADRAO, agora = D
     },
   }
 }
+
+// Conexão aberta e muda: vale reconectar quando passou o limite sem nenhuma
+// mensagem (contando desde a conexão), em horário comercial (9h às 20h de
+// Brasília, quando silêncio longo não é normal) e sem outra reconexão por
+// silêncio dentro do mesmo limite, para não entrar em ciclo.
+export function silencioSuspeito({ agoraMs, conectadoEmMs, ultimaVistaMs, ultimaReconexaoMs, silencioMs, hora }) {
+  if (!conectadoEmMs || !silencioMs) return false
+  if (hora < 9 || hora > 20) return false
+  const referencia = Math.max(ultimaVistaMs || 0, conectadoEmMs)
+  if (agoraMs - referencia < silencioMs) return false
+  return agoraMs - (ultimaReconexaoMs || 0) >= silencioMs
+}
