@@ -3,7 +3,7 @@
 // Usa a service role key: esta camada só roda no servidor, atrás do login.
 
 import type { PainelDb, PatchEstadoWhatsapp } from './db'
-import { LIMITE_LISTA_CHATS, normalizarTelefone, ordenarClientes } from './db'
+import { LIMITE_LISTA_CHATS, normalizarTelefone, ordenarClientes, telefoneDoChat } from './db'
 import type { Analise, ChatWhatsapp, Cliente, ComandoWhatsapp, Conversa, Corretor, EstadoWhatsapp, ImovelInteresse, Lembrete, MensagemRecebida, MensagemWhatsapp } from './tipos'
 import { MARCA_TEXTO_APAGADO } from './tipos'
 
@@ -354,7 +354,7 @@ export function criarDbSupabase(): PainelDb {
               corretor_id: corretorId,
               wa_chat_id: waChatId,
               nome: lista.map(nomeValido).find(Boolean) ?? null,
-              telefone: normalizarTelefone(waChatId.split('@')[0]),
+              telefone: telefoneDoChat(waChatId),
             }),
           })
           chat = criados[0]

@@ -6,7 +6,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { PainelDb, PatchEstadoWhatsapp } from './db'
-import { LIMITE_LISTA_CHATS, agoraIso, novoId, normalizarTelefone, ordenarClientes } from './db'
+import { LIMITE_LISTA_CHATS, agoraIso, novoId, normalizarTelefone, ordenarClientes, telefoneDoChat } from './db'
 import type { Analise, ChatWhatsapp, Cliente, Conversa, Corretor, EstadoWhatsapp, ImovelInteresse, Lembrete, MensagemWhatsapp } from './tipos'
 import { MARCA_TEXTO_APAGADO } from './tipos'
 import { corretoresDemo, dadosDemo } from './demo'
@@ -348,7 +348,7 @@ export async function criarDbMemoria(): Promise<PainelDb> {
             corretor_id: corretorId,
             wa_chat_id: m.wa_chat_id,
             nome: nomeValido,
-            telefone: normalizarTelefone(m.wa_chat_id.split('@')[0]),
+            telefone: telefoneDoChat(m.wa_chat_id),
             cliente_id: null,
             total_mensagens: 0,
             ultima_mensagem_em: null,

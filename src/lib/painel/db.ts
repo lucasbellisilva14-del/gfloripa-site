@@ -219,6 +219,14 @@ export function novoId(): string {
   return crypto.randomUUID()
 }
 
+// Telefone a partir do endereço da conversa no WhatsApp. Só o formato pelo
+// número (@s.whatsapp.net) traz telefone; o id oculto (@lid) não é número.
+export function telefoneDoChat(waChatId: string): string | null {
+  const [usuario, dominio] = waChatId.split('@')
+  if (dominio && dominio !== 's.whatsapp.net' && dominio !== 'c.us') return null
+  return normalizarTelefone(usuario.split(':')[0])
+}
+
 export function normalizarTelefone(t: string | null | undefined): string | null {
   if (!t) return null
   const d = t.replace(/\D/g, '')
